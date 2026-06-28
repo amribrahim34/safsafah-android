@@ -38,10 +38,19 @@ import com.example.feature.product.presentation.ProductViewModel
 import com.example.ui.theme.Accent
 import com.example.ui.theme.Primary
 import com.example.ui.theme.PrimaryLight
+import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.feature.product.domain.model.Brand
+import com.example.feature.product.domain.model.Category
+import com.example.feature.product.domain.model.Product
 import com.example.feature.product.presentation.ProductUiState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 sealed class Screen {
@@ -491,215 +500,643 @@ fun MainScreen(
     }
 }
 
+// Coral red used for discounts / prices throughout the home page
+private val HomeCoral = Color(0xFFD35E4E)
+private val HomeTeal = Color(0xFF1A8077)
+
+private fun homeFormatPrice(price: Double, isArabic: Boolean): String {
+    val intStr = price.toInt().toString()
+    return if (isArabic) {
+        val ar = intStr.map { c ->
+            if (c in '0'..'9') "٠١٢٣٤٥٦٧٨٩"[c - '0'] else c
+        }.joinToString("")
+        "$ar ج.م"
+    } else {
+        "EGP ${price.toInt()}"
+    }
+}
+
 @Composable
 fun HomeScreen(
     uiState: ProductUiState,
     isArabic: Boolean,
     onNavigateToProducts: () -> Unit,
     onProductSelected: (String) -> Unit,
-    onAddToCart: (com.example.feature.product.domain.model.Product) -> Unit,
+    onAddToCart: (Product) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val products = uiState.products
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Welcome and Header banner
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(
-                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                        colors = listOf(Primary, Primary.copy(alpha = 0.8f))
-                    )
-                )
-                .padding(24.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = if (isArabic) "مرحباً بكِ في صفصفة ✨" else "Welcome to Safsafah ✨",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (isArabic) {
-                        "سر جمالكِ الكوري وبشرتكِ المشرقة يبدأ من هنا!"
-                    } else {
-                        "Your glowing K-Beauty secrets start right here!"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.9f)
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(
-                    onClick = onNavigateToProducts,
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent),
-                    shape = RoundedCornerShape(24.dp)
-                ) {
-                    Text(
-                        text = if (isArabic) "تسوقي الآن" else "Shop Now",
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            }
-        }
+        // 1. Top announcement strip
+        HomeAnnouncementBar(isArabic)
 
-        // Popular Brands list
-        Text(
-            text = if (isArabic) "ماركات كورية شهيرة" else "Popular Korean Brands",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = Primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        // 2. Search bar
+        HomeSearchBar(isArabic, onNavigateToProducts)
+
+        // 3. Hero banner
+        HomeHeroBanner(isArabic, onNavigateToProducts)
+
+        // 4. Offers & Discounts
+        HomeSectionHeader(
+            title = if (isArabic) "عروض وتخفيضات" else "Offers & Discounts",
+            actionLabel = if (isArabic) "المزيد" else "More",
+            onAction = onNavigateToProducts
+        )
+        HomeProductRow(
+            products = products.filter { it.id == "1" || it.id == "3" || it.id == "5" }.ifEmpty { products },
+            isArabic = isArabic,
+            onProductSelected = onProductSelected,
+            onAddToCart = onAddToCart
         )
 
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // 5. Trust badges
+        HomeTrustBadges(isArabic)
+
+        // 6. New arrivals
+        HomeSectionHeader(
+            title = if (isArabic) "وصل حديثاً" else "New Arrivals",
+            actionLabel = if (isArabic) "المزيد" else "More",
+            onAction = onNavigateToProducts
+        )
+        HomeProductRow(products, isArabic, onProductSelected, onAddToCart)
+
+        // 7. Shop by category
+        HomeSectionHeader(
+            title = if (isArabic) "تسوق حسب الفئة" else "Shop by Category",
+            actionLabel = if (isArabic) "الكل" else "All",
+            onAction = onNavigateToProducts
+        )
+        HomeCategoryRow(uiState.categories, isArabic, onNavigateToProducts)
+
+        // 8. Some By Mi brand section
+        HomeSectionHeader(
+            title = if (isArabic) "تسوق Some By Mi" else "Shop Some By Mi",
+            actionLabel = if (isArabic) "المزيد" else "More",
+            onAction = onNavigateToProducts
+        )
+        HomeProductRow(
+            products = products.filter { it.brandEn == "Some By Mi" }.ifEmpty { products.reversed() },
+            isArabic = isArabic,
+            onProductSelected = onProductSelected,
+            onAddToCart = onAddToCart
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // 9. Promotional face banner
+        HomePromoBanner(isArabic, onNavigateToProducts)
+
+        // 10. Sun protection
+        HomeSectionHeader(
+            title = if (isArabic) "منتجات الحماية من الشمس" else "Sun Protection",
+            actionLabel = if (isArabic) "المزيد" else "More",
+            onAction = onNavigateToProducts
+        )
+        HomeProductRow(products.reversed(), isArabic, onProductSelected, onAddToCart)
+
+        // 11. Shop by brand
+        HomeSectionHeader(
+            title = if (isArabic) "تسوق حسب العلامة التجارية" else "Shop by Brand",
+            actionLabel = if (isArabic) "الكل" else "All",
+            onAction = onNavigateToProducts
+        )
+        HomeBrandGrid(uiState.brands, onNavigateToProducts)
+
+        // 12. Best sellers
+        HomeSectionHeader(
+            title = if (isArabic) "الأكثر مبيعاً" else "Best Sellers",
+            actionLabel = if (isArabic) "المزيد" else "More",
+            onAction = onNavigateToProducts
+        )
+        HomeProductRow(
+            products = products.sortedByDescending { it.rating },
+            isArabic = isArabic,
+            onProductSelected = onProductSelected,
+            onAddToCart = onAddToCart
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // 13. Footer
+        HomeFooter(isArabic)
+    }
+}
+
+@Composable
+private fun HomeAnnouncementBar(isArabic: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Primary)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.ShoppingCart,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = if (isArabic) {
+                "توصيل لكل أنحاء الجمهورية · الدفع عند الاستلام"
+            } else {
+                "Nationwide delivery · Cash on delivery available"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeSearchBar(isArabic: Boolean, onNavigateToProducts: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .height(48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable { onNavigateToProducts() },
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryLight),
+        shape = RoundedCornerShape(24.dp)
+    ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val brands = listOf("COSRX", "Some By Mi", "Bioderma", "Drakon", "Lylac")
-            brands.forEach { brand ->
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(PrimaryLight.copy(alpha = 0.3f))
-                        .clickable { onNavigateToProducts() }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = brand,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Primary
-                    )
-                }
-            }
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = Primary
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = if (isArabic) "ابحثي عن منتج، ماركة، أو فئة..." else "Search for a product, brand, or category...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
+    }
+}
 
-        // Hero feature section
-        Card(
+@Composable
+private fun HomeHeroBanner(isArabic: Boolean, onNavigateToProducts: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .height(170.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable { onNavigateToProducts() }
+    ) {
+        AsyncImage(
+            model = "https://images.unsplash.com/photo-1556228578-8c89e6adf883?q=80&w=900",
+            contentDescription = null,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            colors = CardDefaults.cardColors(containerColor = PrimaryLight.copy(alpha = 0.2f)),
-            shape = RoundedCornerShape(16.dp)
+                .fillMaxSize()
+                .background(PrimaryLight),
+            contentScale = ContentScale.Crop
+        )
+        // Dark gradient scrim for text legibility
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        colors = listOf(Primary.copy(alpha = 0.85f), Color.Transparent)
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Text(
+                text = if (isArabic) "توصيل لكل أنحاء مصر" else "Delivery across Egypt",
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = if (isArabic) "منتجات كورية أصلية بأفضل الأسعار" else "Authentic Korean beauty at the best prices",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.95f)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Button(
+                onClick = onNavigateToProducts,
+                colors = ButtonDefaults.buttonColors(containerColor = Accent),
+                shape = RoundedCornerShape(24.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isArabic) "تحليل البشرة الذكي (Skin Match)" else "Smart Skin Match Analytics",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (isArabic) {
-                            "أكملي ملفكِ الشخصي للحصول على مطابقة مخصصة لمنتجات كوزريكس ودراكون المناسبة لنوع بشرتكِ تماماً!"
-                        } else {
-                            "Complete your beauty profile to dynamically match authentic Korean skincare to your exact skin concerns!"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                }
+                Text(
+                    text = if (isArabic) "تسوقي الآن" else "Shop Now",
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
             }
         }
+    }
+}
 
-        // Special Discounts Section
+@Composable
+private fun HomeSectionHeader(
+    title: String,
+    actionLabel: String,
+    onAction: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
-            text = if (isArabic) "عروض وتخفيضات مميزة 🏷️" else "Special Deals & Discounts 🏷️",
+            text = title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = Primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            color = TextPrimary
         )
+        Text(
+            text = actionLabel,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            color = Primary,
+            modifier = Modifier.clickable { onAction() }
+        )
+    }
+}
 
-        // Render horizontal scroll of promotional cards
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Find products that have discount or just show first few
-            val dealProducts = uiState.products.take(3)
-            for (product in dealProducts) {
-                Card(
+@Composable
+private fun HomeProductRow(
+    products: List<Product>,
+    isArabic: Boolean,
+    onProductSelected: (String) -> Unit,
+    onAddToCart: (Product) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        products.forEach { product ->
+            HomeProductCard(
+                product = product,
+                isArabic = isArabic,
+                onClick = { onProductSelected(product.id) },
+                onAddToCart = { onAddToCart(product) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeProductCard(
+    product: Product,
+    isArabic: Boolean,
+    onClick: () -> Unit,
+    onAddToCart: () -> Unit
+) {
+    val hasDiscount = product.id == "1" || product.id == "3" || product.id == "5"
+    val discountText = if (product.id == "3") "-20%" else "-15%"
+
+    Card(
+        modifier = Modifier
+            .width(150.dp)
+            .clickable { onClick() },
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column {
+            Box {
+                AsyncImage(
+                    model = product.imageUrl,
+                    contentDescription = product.name(isArabic),
                     modifier = Modifier
-                        .width(160.dp)
-                        .clickable { onProductSelected(product.id) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(modifier = Modifier.padding(8.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(100.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(PrimaryLight.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = product.brand(isArabic),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Primary
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .background(PrimaryLight),
+                    contentScale = ContentScale.Crop
+                )
+                if (hasDiscount) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(HomeCoral)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
                         Text(
-                            text = product.name(isArabic),
-                            maxLines = 1,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Primary
+                            text = discountText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "${product.price.toInt()} ج.م",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Accent
-                            )
-                            IconButton(
-                                onClick = { onAddToCart(product) },
-                                modifier = Modifier.size(24.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "Add to cart",
-                                    tint = Primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.padding(10.dp)) {
+                Text(
+                    text = product.brand(isArabic),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = HomeTeal,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = if (isArabic) TextAlign.End else TextAlign.Start
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = product.name(isArabic),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = TextPrimary,
+                    modifier = Modifier
+                        .height(34.dp)
+                        .fillMaxWidth(),
+                    textAlign = if (isArabic) TextAlign.End else TextAlign.Start
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = homeFormatPrice(product.price, isArabic),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = HomeCoral
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Primary)
+                            .clickable { onAddToCart() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add to cart",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(24.dp))
+@Composable
+private fun HomeTrustBadges(isArabic: Boolean) {
+    data class Badge(val line1: String, val line2: String, val color: Color)
+    val badges = listOf(
+        Badge(if (isArabic) "أصلي" else "Original", "100%", Primary),
+        Badge(if (isArabic) "الدفع عند" else "Cash on", if (isArabic) "الاستلام" else "Delivery", Accent),
+        Badge(if (isArabic) "خصم حتى" else "Up to", "20%", HomeCoral)
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        badges.forEach { badge ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(badge.color),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = badge.line1,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = badge.line2,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeCategoryRow(
+    categories: List<Category>,
+    isArabic: Boolean,
+    onNavigateToProducts: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        categories.forEach { category ->
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .width(76.dp)
+                    .clickable { onNavigateToProducts() }
+            ) {
+                AsyncImage(
+                    model = category.imageUrl,
+                    contentDescription = category.name(isArabic),
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(PrimaryLight)
+                        .border(1.dp, PrimaryLight, CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = category.name(isArabic),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomePromoBanner(isArabic: Boolean, onNavigateToProducts: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+            .height(140.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Primary)
+            .clickable { onNavigateToProducts() }
+    ) {
+        // Face image on one side
+        AsyncImage(
+            model = "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?q=80&w=600",
+            contentDescription = null,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .width(140.dp),
+            contentScale = ContentScale.Crop
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        colors = listOf(Primary, Primary.copy(alpha = 0.6f), Color.Transparent)
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(20.dp)
+                .fillMaxWidth(0.65f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = if (isArabic) "اكتشفي مجموعة العناية المناسبة لبشرتك" else "Discover the right routine for your skin",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                fontWeight = FontWeight.Bold
+            )
+            Button(
+                onClick = onNavigateToProducts,
+                colors = ButtonDefaults.buttonColors(containerColor = Accent),
+                shape = RoundedCornerShape(24.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = if (isArabic) "ابدئي الآن" else "Start now",
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeBrandGrid(
+    brands: List<Brand>,
+    onNavigateToProducts: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        brands.forEach { brand ->
+            Box(
+                modifier = Modifier
+                    .size(width = 110.dp, height = 64.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, PrimaryLight, RoundedCornerShape(12.dp))
+                    .clickable { onNavigateToProducts() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = brand.nameEn,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeFooter(isArabic: Boolean) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Primary)
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "SAFSAFAH",
+            style = MaterialTheme.typography.headlineSmall,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.sp
+        )
+        Text(
+            text = if (isArabic) {
+                "وجهتكِ الأولى للعناية بالبشرة الكورية الأصلية في مصر"
+            } else {
+                "Your destination for authentic Korean skincare in Egypt"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.85f),
+            textAlign = TextAlign.Center
+        )
+        Divider(color = Color.White.copy(alpha = 0.2f))
+        Text(
+            text = if (isArabic) "© SAFSAFAH 2026 · جميع الحقوق محفوظة" else "© SAFSAFAH 2026 · All rights reserved",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.7f),
+            textAlign = TextAlign.Center
+        )
     }
 }
