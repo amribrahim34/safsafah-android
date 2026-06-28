@@ -106,9 +106,7 @@ Each `ViewModel` owns a private `MutableStateFlow<…UiState>` exposed as a read
    ```
 4. Run the app on an emulator or a physical device (API 24+).
 
-> **Note:** Debug builds are signed with a local `debug.keystore` (git-ignored). If you don't have one, either generate it or remove the line
-> `signingConfig = signingConfigs.getByName("debugConfig")`
-> from the `debug { }` block in [app/build.gradle.kts](app/build.gradle.kts).
+> **Note:** Debug builds use Android's default auto-generated debug keystore (`~/.android/debug.keystore`), so no signing setup is needed for local development.
 
 ### Configuration & secrets
 Secrets are loaded via the **Secrets Gradle Plugin** from `.env` (with `.env.example` as the fallback/template). Never commit `.env`, keystores (`*.jks`, `*.keystore`), or `google-services.json` — these are git-ignored.
