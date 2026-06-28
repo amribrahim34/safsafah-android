@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">SAFSAFAH</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_products">المنتجات</string>
+    <string name="nav_my_account">حسابي</string>
+    <string name="nav_profile">الملف الشخصي</string>
+    <string name="nav_favorites">المفضلة</string>
+    <string name="nav_cart">السلة</string>
+    <string name="search_hint">ابحثي عن منتجات كورية مذهلة...</string>
+    <string name="skin_match">متوافق مع بشرتك</string>
+    <string name="skin_type">نوع البشرة</string>
+    <string name="skin_concern">مشاكل البشرة</string>
+    <string name="brand">الماركة</string>
+    <string name="category">الفئة</string>
+    <string name="rating">التقييم</string>
+    <string name="price">السعر</string>
+    <string name="egp">ج.م</string>
+    <string name="add_to_cart">أضيفي للسلة</string>
+    <string name="buy_now">اشتري الآن</string>
+    <string name="added_to_cart">تمت الإضافة إلى السلة</string>
+    <string name="delivery_fee">رسوم التوصيل</string>
+    <string name="free">مجاني</string>
+    <string name="subtotal">المجموع الفرعي</string>
+    <string name="total">الإجمالي</string>
+    <string name="cash_on_delivery">الدفع عند الاستلام</string>
+    <string name="delivery_address">عنوان التوصيل</string>
+    <string name="phone_number">رقم الهاتف</string>
+    <string name="place_order">تأكيد الطلب</string>
+    <string name="order_success">تم الطلب بنجاح! شكرًا لتسوقك معنا.</string>
+    <string name="empty_cart">سلتك فارغة حاليًا.</string>
+    <string name="empty_favorites">قائمة المفضلة فارغة.</string>
+    <string name="save">حفظ</string>
+    <string name="profile_saved">تم حفظ الملف الشخصي للبشرة</string>
+    <string name="language_toggle">English</string>
+</resources>

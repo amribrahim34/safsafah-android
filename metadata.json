@@ -1,0 +1,6 @@
+{
+  "name": "SAFSAFAH",
+  "description": "Egyptian Korean beauty e-commerce store specialized in Korean skincare and beauty products with custom skin matching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

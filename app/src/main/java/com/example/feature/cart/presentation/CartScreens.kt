@@ -1,0 +1,652 @@
+package com.example.feature.cart.presentation
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.R
+import com.example.feature.cart.domain.model.CartItem
+import com.example.ui.theme.*
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CartDrawerContent(
+    uiState: CartUiState,
+    isArabic: Boolean,
+    onCloseCart: () -> Unit,
+    onIncrementQty: (String, Int) -> Unit,
+    onDecrementQty: (String, Int) -> Unit,
+    onRemoveItem: (String) -> Unit,
+    onCheckout: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(360.dp)
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("cart_drawer")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+        ) {
+            // Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.nav_cart),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Primary
+                )
+                IconButton(
+                    onClick = onCloseCart,
+                    modifier = Modifier.testTag("close_cart_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close Cart",
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+
+            Divider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+            if (uiState.cartItems.isEmpty()) {
+                // Empty state
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ShoppingCart,
+                            contentDescription = null,
+                            tint = Primary.copy(alpha = 0.3f),
+                            modifier = Modifier.size(80.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = stringResource(R.string.empty_cart),
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                        )
+                    }
+                }
+            } else {
+                // Free Delivery Progress Banner
+                val deliveryThreshold = 2000.0
+                val subtotal = uiState.subtotal
+                val progress = (subtotal / deliveryThreshold).toFloat().coerceIn(0f, 1f)
+                val remaining = deliveryThreshold - subtotal
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(PrimaryLight)
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = if (uiState.isFreeDelivery) {
+                            if (isArabic) "مبروك! حصلتِ على توصيل مجاني 🎉" else "Congrats! You got Free Delivery 🎉"
+                        } else {
+                            if (isArabic) {
+                                "أضيفي ج.م ${remaining.toInt()} أخرى للحصول على توصيل مجاني!"
+                            } else {
+                                "Add EGP ${remaining.toInt()} more for FREE Delivery!"
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Primary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = progress,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = Accent,
+                        trackColor = Color.White
+                    )
+                }
+
+                // Cart list
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 16.dp),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(uiState.cartItems, key = { it.productId }) { item ->
+                        CartItemRow(
+                            item = item,
+                            isArabic = isArabic,
+                            onIncrement = { onIncrementQty(item.productId, item.qty) },
+                            onDecrement = { onDecrementQty(item.productId, item.qty) },
+                            onRemove = { onRemoveItem(item.productId) }
+                        )
+                    }
+                }
+
+                Divider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+                // Summary
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.subtotal),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = if (isArabic) "${subtotal.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${subtotal.toInt()}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.delivery_fee),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = if (uiState.isFreeDelivery) {
+                                stringResource(R.string.free)
+                            } else {
+                                if (isArabic) "${uiState.deliveryFee.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${uiState.deliveryFee.toInt()}"
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (uiState.isFreeDelivery) Primary else MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Divider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.total),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Primary
+                        )
+                        Text(
+                            text = if (isArabic) "${uiState.total.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${uiState.total.toInt()}",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Primary
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Button(
+                        onClick = onCheckout,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("checkout_button"),
+                        colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = if (isArabic) "إتمام الشراء (الدفع عند الاستلام)" else "Checkout (Cash on Delivery)",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CartItemRow(
+    item: CartItem,
+    isArabic: Boolean,
+    onIncrement: () -> Unit,
+    onDecrement: () -> Unit,
+    onRemove: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("cart_item_${item.productId}"),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Product image
+            AsyncImage(
+                model = item.imageUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(70.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(PrimaryLight),
+                contentScale = ContentScale.Crop
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            // Text info
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = item.brand(isArabic),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Accent,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = item.productName(isArabic),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (isArabic) "${item.price.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${item.price.toInt()}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // Quantity selector and delete
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxHeight()
+            ) {
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Remove",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    IconButton(
+                        onClick = onDecrement,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .background(PrimaryLight, RoundedCornerShape(4.dp))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Decrease",
+                            tint = Primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
+                    Text(
+                        text = item.qty.toString(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+
+                    IconButton(
+                        onClick = onIncrement,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .background(PrimaryLight, RoundedCornerShape(4.dp))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Increase",
+                            tint = Primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CheckoutScreen(
+    uiState: CartUiState,
+    isArabic: Boolean,
+    onBack: () -> Unit,
+    onPlaceOrder: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var address by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var addressError by remember { mutableStateOf(false) }
+    var phoneError by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.place_order), fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            )
+        },
+        modifier = modifier.testTag("checkout_screen")
+    ) { paddingValues ->
+        if (uiState.checkoutSuccess) {
+            // Success animation or message
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .background(MaterialTheme.colorScheme.background),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(24.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = Primary,
+                        modifier = Modifier.size(100.dp)
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Text(
+                        text = stringResource(R.string.order_success),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Primary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = if (isArabic) "سيصلك طلبك خلال ٢-٤ أيام عمل في جميع محافظات مصر." else "Your order will arrive within 2-4 working days across Egypt.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(32.dp))
+                    Button(
+                        onClick = onBack,
+                        colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.width(200.dp)
+                    ) {
+                        Text(if (isArabic) "العودة للرئيسية" else "Back to Home", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    item {
+                        // Summary Card
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            shape = RoundedCornerShape(12.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = if (isArabic) "ملخص الدفع" else "Payment Summary",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Primary
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(stringResource(R.string.subtotal), color = TextSecondary)
+                                    Text(
+                                        text = if (isArabic) "${uiState.subtotal.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${uiState.subtotal.toInt()}",
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(stringResource(R.string.delivery_fee), color = TextSecondary)
+                                    Text(
+                                        text = if (uiState.isFreeDelivery) {
+                                            stringResource(R.string.free)
+                                        } else {
+                                            if (isArabic) "${uiState.deliveryFee.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${uiState.deliveryFee.toInt()}"
+                                        },
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (uiState.isFreeDelivery) Primary else TextPrimary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Divider(color = MaterialTheme.colorScheme.surfaceVariant)
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        stringResource(R.string.total),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (isArabic) "${uiState.total.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${uiState.total.toInt()}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        // Payment method info
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = PrimaryLight),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = Primary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.cash_on_delivery),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Primary
+                                    )
+                                    Text(
+                                        text = if (isArabic) "الدفع نقداً عند استلام الشحنة أمام منزلك." else "Pay cash when the order is delivered to your doorstep.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Primary.copy(alpha = 0.8f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        // Input fields
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = if (isArabic) "تفاصيل التوصيل" else "Delivery Details",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Primary
+                            )
+
+                            OutlinedTextField(
+                                value = address,
+                                onValueChange = {
+                                    address = it
+                                    addressError = it.isEmpty()
+                                },
+                                label = { Text(stringResource(R.string.delivery_address)) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("address_input"),
+                                isError = addressError,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Primary,
+                                    unfocusedBorderColor = Color.Gray,
+                                    focusedLabelColor = Primary
+                                )
+                            )
+
+                            OutlinedTextField(
+                                value = phone,
+                                onValueChange = {
+                                    phone = it
+                                    phoneError = it.length < 11
+                                },
+                                label = { Text(stringResource(R.string.phone_number)) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("phone_input"),
+                                isError = phoneError,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Primary,
+                                    unfocusedBorderColor = Color.Gray,
+                                    focusedLabelColor = Primary
+                                )
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        val isAddrEmpty = address.isEmpty()
+                        val isPhoneInvalid = phone.length < 11
+                        addressError = isAddrEmpty
+                        phoneError = isPhoneInvalid
+                        if (!isAddrEmpty && !isPhoneInvalid) {
+                            onPlaceOrder()
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("submit_checkout"),
+                    colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.place_order),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                }
+            }
+        }
+    }
+}

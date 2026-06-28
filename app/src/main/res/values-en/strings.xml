@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">SAFSAFAH</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_products">Products</string>
+    <string name="nav_my_account">My Account</string>
+    <string name="nav_profile">Profile</string>
+    <string name="nav_favorites">Favorites</string>
+    <string name="nav_cart">Cart</string>
+    <string name="search_hint">Search amazing Korean products...</string>
+    <string name="skin_match">Skin Match</string>
+    <string name="skin_type">Skin Type</string>
+    <string name="skin_concern">Skin Concerns</string>
+    <string name="brand">Brand</string>
+    <string name="category">Category</string>
+    <string name="rating">Rating</string>
+    <string name="price">Price</string>
+    <string name="egp">EGP</string>
+    <string name="add_to_cart">Add to Cart</string>
+    <string name="buy_now">Buy Now</string>
+    <string name="added_to_cart">Added to cart</string>
+    <string name="delivery_fee">Delivery Fee</string>
+    <string name="free">Free</string>
+    <string name="subtotal">Subtotal</string>
+    <string name="total">Total</string>
+    <string name="cash_on_delivery">Cash on Delivery</string>
+    <string name="delivery_address">Delivery Address</string>
+    <string name="phone_number">Phone Number</string>
+    <string name="place_order">Place Order</string>
+    <string name="order_success">Ordered successfully! Thanks for shopping with us.</string>
+    <string name="empty_cart">Your cart is currently empty.</string>
+    <string name="empty_favorites">Favorites is empty.</string>
+    <string name="save">Save</string>
+    <string name="profile_saved">Skin profile saved successfully</string>
+    <string name="language_toggle">العربية</string>
+</resources>
