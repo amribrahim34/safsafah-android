@@ -40,9 +40,10 @@ class ProductRepositoryImpl(
         ProductPage(
             products = response.data.map { it.toDomain() },
             currentPage = response.meta?.currentPage ?: query.page,
-            hasNextPage = response.meta?.hasNextPage ?: false
+            hasNextPage = response.meta?.hasNextPage ?: false,
+            total = response.meta?.total ?: response.data.size
         )
-    }
+    }.onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }
 
     override suspend fun getProductDetails(id: String): Result<Product> = runCatching {
         productApi.getProductDetails(id).data.toDomain()

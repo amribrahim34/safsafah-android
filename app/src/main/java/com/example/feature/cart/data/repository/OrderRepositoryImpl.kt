@@ -5,10 +5,12 @@ import com.example.feature.cart.data.remote.AddCartItemDto
 import com.example.feature.cart.data.remote.GuestOrderRequestDto
 import com.example.feature.cart.data.remote.OrderApi
 import com.example.feature.cart.data.remote.OrderItemRequestDto
+import com.example.feature.cart.data.remote.PromoCodeRequestDto
 import com.example.feature.cart.data.remote.StoreOrderRequestDto
 import com.example.feature.cart.domain.model.CartItem
 import com.example.feature.cart.domain.model.CheckoutInfo
 import com.example.feature.cart.domain.model.Order
+import com.example.feature.cart.domain.model.PromoQuote
 import com.example.feature.cart.domain.repository.OrderRepository
 
 class OrderRepositoryImpl(
@@ -18,16 +20,10 @@ class OrderRepositoryImpl(
 
     override suspend fun placeOrder(info: CheckoutInfo, items: List<CartItem>): Result<Order> =
         runCatching {
-            val lines = items.mapNotNull { item ->
-                item.productId.toIntOrNull()?.let { id -> id to item.qty }
-            }
-            require(lines.isNotEmpty()) { "Your cart is empty." }
+            val lines = items.toLines()
 
             if (sessionManager.isLoggedIn) {
-                // Mirror the local cart to the server, then create the order from it.
-                lines.forEach { (productId, qty) ->
-                    orderApi.addCartItem(AddCartItemDto(productId = productId, quantity = qty))
-                }
+                syncServerCart(lines)
                 orderApi.placeOrder(
                     StoreOrderRequestDto(
                         customerName = info.name,
@@ -54,6 +50,26 @@ class OrderRepositoryImpl(
                     ?: throw IllegalStateException("Order could not be created.")
             }
         }
+
+    override suspend fun applyPromo(code: String, items: List<CartItem>): Result<PromoQuote> = runCatching {
+        syncServerCart(items.toLines())
+        val cart = orderApi.applyPromoCode(PromoCodeRequestDto(code.trim())).data
+        PromoQuote(code = cart.promoCode ?: code.trim(), subtotal = cart.subtotal, discount = cart.discountAmount)
+    }
+
+    private fun List<CartItem>.toLines(): List<Pair<Int, Int>> {
+        val lines = mapNotNull { item -> item.productId.toIntOrNull()?.let { it to item.qty } }
+        require(lines.isNotEmpty()) { "Your cart is empty." }
+        return lines
+    }
+
+    /** Makes the server cart equal the local one. Adding on top would double quantities on a retry. */
+    private suspend fun syncServerCart(lines: List<Pair<Int, Int>>) {
+        orderApi.getCart().data.items.forEach { orderApi.removeCartItem(it.id) }
+        lines.forEach { (productId, qty) ->
+            orderApi.addCartItem(AddCartItemDto(productId = productId, quantity = qty))
+        }
+    }
 
     override suspend fun getOrders(): Result<List<Order>> = runCatching {
         if (!sessionManager.isLoggedIn) return@runCatching emptyList()

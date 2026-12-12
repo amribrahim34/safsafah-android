@@ -1,6 +1,7 @@
 package com.example.feature.auth.data.remote
 
 import com.example.core.session.AuthUser
+import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
 @JsonClass(generateAdapter = true)
@@ -9,6 +10,9 @@ data class LoginRequestDto(
     val mobile: String? = null,
     val password: String
 )
+
+@JsonClass(generateAdapter = true)
+data class GoogleLoginRequestDto(val credential: String)
 
 @JsonClass(generateAdapter = true)
 data class RegisterRequestDto(
@@ -21,7 +25,8 @@ data class RegisterRequestDto(
 @JsonClass(generateAdapter = true)
 data class AuthResponseDto(
     val token: String,
-    val user: AuthUserDto
+    val user: AuthUserDto,
+    @Json(name = "is_new_user") val isNewUser: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)

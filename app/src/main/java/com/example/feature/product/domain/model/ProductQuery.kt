@@ -20,5 +20,6 @@ data class ProductQuery(
 data class ProductPage(
     val products: List<Product>,
     val currentPage: Int,
-    val hasNextPage: Boolean
+    val hasNextPage: Boolean,
+    val total: Int = 0
 )

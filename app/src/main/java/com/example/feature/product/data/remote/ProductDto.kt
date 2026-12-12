@@ -5,6 +5,7 @@ import com.example.feature.product.domain.model.Category
 import com.example.feature.product.domain.model.FilterOption
 import com.example.feature.product.domain.model.Product
 import com.squareup.moshi.JsonClass
+import kotlin.math.roundToInt
 
 @JsonClass(generateAdapter = true)
 data class ProductDto(
@@ -21,7 +22,8 @@ data class ProductDto(
     val brandId: Int? = null,
     val price: Double = 0.0,
     val originalPrice: Double? = null,
-    val discountPercentage: Int? = null,
+    val discountPercentage: Double? = null,
+    val inStock: Boolean = true,
     val finalPrice: Double? = null,
     val image: String? = null,
     val sku: String? = null,
@@ -54,7 +56,8 @@ data class ProductDto(
             brandId = brandId ?: brand?.id,
             categoryIds = categories.map { it.id },
             originalPrice = originalPrice ?: effectivePrice,
-            discountPercentage = discountPercentage,
+            discountPercentage = discountPercentage?.roundToInt(),
+            inStock = inStock,
             isRecommended = isRecommended,
             isInWishlist = isInWishlist
         )

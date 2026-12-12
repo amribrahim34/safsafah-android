@@ -14,6 +14,12 @@ interface AuthRepository {
         password: String
     ): Result<AuthUser>
 
+    /** Signs in or up with a Google ID token. The value says whether the account is new. */
+    suspend fun loginWithGoogle(idToken: String): Result<Boolean>
+
+    /** Whether the server has Google sign-in. */
+    suspend fun isGoogleSignInAvailable(): Boolean
+
     /** Clears the local session. */
     fun logout()
 }

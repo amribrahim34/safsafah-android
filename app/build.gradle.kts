@@ -23,12 +23,17 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    // Base URL of the Safsafah Laravel backend (mobile "app" API namespace).
-    // 10.0.2.2 is the host loopback as seen from the Android emulator. Override
-    // per build/flavor or via the API_BASE_URL gradle property when needed.
+    // Laravel backend (mobile "app" namespace). Production by default; for a local backend run
+    // ./gradlew installDebug -PAPI_BASE_URL=http://10.0.2.2:8000/api/app/
     val apiBaseUrl = (project.findProperty("API_BASE_URL") as String?)
-      ?: "http://10.0.2.2:8000/api/app/"
+      ?: "https://api.safsafah.com/api/app/"
+    val siteUrl = (project.findProperty("SITE_URL") as String?) ?: "https://safsafah.com"
+    // Public OAuth "Web application" client ID, the same one the website uses. Not a secret.
+    val googleWebClientId = (project.findProperty("GOOGLE_WEB_CLIENT_ID") as String?)
+      ?: "400502889629-q4lrdcndusthbif91nn3rcm3t0i4rn03.apps.googleusercontent.com"
     buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+    buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
+    buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
   }
 
   signingConfigs {
@@ -106,6 +111,10 @@ dependencies {
   implementation(libs.androidx.paging.compose)
   implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
+  implementation(libs.firebase.analytics)
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services)
+  implementation(libs.googleid)
   implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)

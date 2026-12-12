@@ -8,6 +8,8 @@ import com.example.feature.cart.domain.repository.OrderRepository
 class PlaceOrderUseCase(private val repository: OrderRepository) {
     suspend operator fun invoke(info: CheckoutInfo, items: List<CartItem>): Result<Order> =
         repository.placeOrder(info, items)
+
+    suspend fun applyPromo(code: String, items: List<CartItem>) = repository.applyPromo(code, items)
 }
 
 class GetOrdersUseCase(private val repository: OrderRepository) {

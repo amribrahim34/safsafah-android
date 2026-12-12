@@ -1,6 +1,5 @@
 package com.example.ui
 
-import android.content.Context
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,6 +23,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import com.example.BuildConfig
+import com.example.core.Analytics
+import com.example.core.AppLanguage
+import com.example.feature.giftwheel.GiftWheelDialog
+import com.example.feature.giftwheel.GiftWheelViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
 import com.example.feature.auth.presentation.AuthScreen
@@ -65,35 +72,36 @@ sealed class Screen {
     object Auth : Screen()
 }
 
-// Helper to get localized string in-app dynamically
-fun getBilingualString(context: Context, resId: Int, isArabic: Boolean): String {
-    val locale = if (isArabic) java.util.Locale("ar") else java.util.Locale("en")
-    val config = android.content.res.Configuration(context.resources.configuration)
-    config.setLocale(locale)
-    val localizedContext = context.createConfigurationContext(config)
-    return localizedContext.resources.getString(resId)
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
+    modifier: Modifier = Modifier,
     productViewModel: ProductViewModel = viewModel(factory = ProductViewModel.Factory),
     cartViewModel: CartViewModel = viewModel(factory = CartViewModel.Factory),
     beautyProfileViewModel: BeautyProfileViewModel = viewModel(factory = BeautyProfileViewModel.Factory),
     authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory),
-    modifier: Modifier = Modifier
+    giftWheelViewModel: GiftWheelViewModel = viewModel(factory = GiftWheelViewModel.Factory)
 ) {
     val context = LocalContext.current
-    var isArabic by remember { mutableStateOf(true) } // Default to Arabic
+    val isArabic = AppLanguage.isArabic
 
     val productUiState by productViewModel.uiState.collectAsState()
     val cartUiState by cartViewModel.uiState.collectAsState()
     val authState by authViewModel.authState.collectAsState()
     val authUiState by authViewModel.uiState.collectAsState()
+    val wheelState by giftWheelViewModel.uiState.collectAsState()
     val isLoggedIn = authState.isLoggedIn
 
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
     var activeProductId by remember { mutableStateOf<String?>(null) }
+
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val coroutineScope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+
+    var privacyAvailable by remember { mutableStateOf(false) }
+    val privacyUrl = "${BuildConfig.SITE_URL}/${AppLanguage.code}/privacy-policy"
+    LaunchedEffect(privacyUrl) { privacyAvailable = pageExists(privacyUrl) }
 
     // When authentication succeeds, leave the auth screen and return to Home.
     LaunchedEffect(authUiState.justAuthenticated) {
@@ -108,430 +116,357 @@ fun MainScreen(
             currentScreen = Screen.Home
         }
     }
+    LaunchedEffect(currentScreen) { Analytics.screen(currentScreen.javaClass.simpleName) }
 
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val coroutineScope = rememberCoroutineScope()
+    BackHandler(enabled = drawerState.isOpen || activeProductId != null || currentScreen != Screen.Home) {
+        when {
+            drawerState.isOpen -> coroutineScope.launch { drawerState.close() }
+            activeProductId != null -> activeProductId = null
+            else -> currentScreen = Screen.Home
+        }
+    }
 
-    // Determine layout direction dynamically
-    val layoutDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+    fun addToCart(product: Product, openCart: Boolean) {
+        if (!product.inStock) {
+            coroutineScope.launch {
+                snackbar.showSnackbar(AppLanguage.text("المنتج غير متوفر حالياً", "This product is out of stock"))
+            }
+            return
+        }
+        cartViewModel.addToCart(
+            productId = product.id,
+            nameAr = product.nameAr,
+            nameEn = product.nameEn,
+            price = product.price,
+            imageUrl = product.imageUrl,
+            brandAr = product.brandAr,
+            brandEn = product.brandEn
+        )
+        Analytics.addToCart(product.toAnalyticsItem())
+        coroutineScope.launch {
+            if (openCart) {
+                drawerState.open()
+            } else {
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar(AppLanguage.text("تمت الإضافة إلى السلة", "Added to cart"))
+            }
+        }
+    }
 
-    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+    fun startCheckout() {
+        cartViewModel.beginCheckout()
+        // An open product page covers every screen, so close it first.
+        activeProductId = null
+        currentScreen = Screen.Checkout
+    }
+
+    fun openCatalog(category: String? = null, brand: String? = null, saleOnly: Boolean = false) {
+        productViewModel.showOnly(category, brand, saleOnly)
+        currentScreen = Screen.Products
+    }
+
+    Localized {
+        val showChrome = activeProductId == null &&
+            currentScreen != Screen.Checkout && currentScreen != Screen.Auth
+
+        if (wheelState.isOpen) {
+            GiftWheelDialog(
+                state = wheelState,
+                needsEmail = giftWheelViewModel.needsEmail(),
+                isLoggedIn = isLoggedIn,
+                onSpin = giftWheelViewModel::spin,
+                onClose = giftWheelViewModel::close
+            )
+        }
+
         ModalNavigationDrawer(
             drawerState = drawerState,
-            gesturesEnabled = true,
+            gesturesEnabled = drawerState.isOpen,
             drawerContent = {
-                // ModalDrawerSheet contains the cart items list
-                Box(
-                    modifier = Modifier.fillMaxHeight(),
-                    contentAlignment = if (isArabic) Alignment.CenterEnd else Alignment.CenterStart
-                ) {
-                    CartDrawerContent(
-                        uiState = cartUiState,
-                        isArabic = isArabic,
-                        onCloseCart = { coroutineScope.launch { drawerState.close() } },
-                        onIncrementQty = { id, qty -> cartViewModel.incrementQty(id, qty) },
-                        onDecrementQty = { id, qty -> cartViewModel.decrementQty(id, qty) },
-                        onRemoveItem = { id -> cartViewModel.removeFromCart(id) },
-                        onCheckout = {
-                            coroutineScope.launch {
-                                drawerState.close()
-                                currentScreen = Screen.Checkout
-                            }
-                        }
-                    )
+                ModalDrawerSheet {
+                CartDrawerContent(
+                    uiState = cartUiState,
+                    isArabic = isArabic,
+                    onCloseCart = { coroutineScope.launch { drawerState.close() } },
+                    onIncrementQty = { id, qty -> cartViewModel.incrementQty(id, qty) },
+                    onDecrementQty = { id, qty -> cartViewModel.decrementQty(id, qty) },
+                    onRemoveItem = { id -> cartViewModel.removeFromCart(id) },
+                    onCheckout = {
+                        startCheckout()
+                        coroutineScope.launch { drawerState.close() }
+                    }
+                )
                 }
             }
         ) {
             Scaffold(
                 topBar = {
-                    if (activeProductId == null && currentScreen != Screen.Checkout && currentScreen != Screen.Auth) {
-                        TopAppBar(
-                            title = {
-                                Text(
-                                    text = getBilingualString(context, R.string.app_name, isArabic),
-                                    fontWeight = FontWeight.Bold,
-                                    color = Primary,
-                                    letterSpacing = 1.sp
-                                )
-                            },
-                            actions = {
-                                // Sign in (guest) / Logout (authenticated) action
-                                TextButton(
-                                    onClick = {
-                                        if (isLoggedIn) {
-                                            authViewModel.logout()
-                                            currentScreen = Screen.Home
-                                        } else {
-                                            currentScreen = Screen.Auth
-                                        }
-                                    },
-                                    modifier = Modifier.testTag("login_mode_btn")
-                                ) {
-                                    Text(
-                                        text = if (isLoggedIn) {
-                                            if (isArabic) "خروج" else "Logout"
-                                        } else {
-                                            if (isArabic) "دخول" else "Sign in"
-                                        },
-                                        fontWeight = FontWeight.Bold,
-                                        color = Accent
-                                    )
+                    if (showChrome) {
+                        SafsafahTopBar(
+                            cartCount = cartUiState.cartItems.sumOf { it.qty },
+                            isLoggedIn = isLoggedIn,
+                            privacyUrl = privacyUrl.takeIf { privacyAvailable },
+                            onCart = { coroutineScope.launch { drawerState.open() } },
+                            onFavorites = { currentScreen = Screen.Favorites },
+                            onSignInOrOut = {
+                                if (isLoggedIn) {
+                                    authViewModel.logout()
+                                    currentScreen = Screen.Home
+                                } else {
+                                    currentScreen = Screen.Auth
                                 }
-
-                                Spacer(modifier = Modifier.width(4.dp))
-
-                                // Language Switch Button
-                                TextButton(
-                                    onClick = { isArabic = !isArabic },
-                                    modifier = Modifier.testTag("language_toggle_btn")
-                                ) {
-                                    Text(
-                                        text = if (isArabic) "English" else "العربية",
-                                        fontWeight = FontWeight.Bold,
-                                        color = Primary
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(4.dp))
-
-                                // Shopping Cart Icon with Badge
-                                Box(
-                                    modifier = Modifier
-                                        .padding(end = 8.dp)
-                                        .size(48.dp)
-                                        .clickable {
-                                            coroutineScope.launch {
-                                                if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                            }
-                                        }
-                                        .testTag("cart_badge_container"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.ShoppingCart,
-                                        contentDescription = "Cart",
-                                        tint = Primary
-                                    )
-                                    val cartCount = cartUiState.cartItems.sumOf { it.qty }
-                                    if (cartCount > 0) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(top = 4.dp, end = 4.dp)
-                                                .size(18.dp)
-                                                .clip(CircleShape)
-                                                .background(Accent),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = cartCount.toString(),
-                                                color = Color.White,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                textAlign = TextAlign.Center
-                                            )
-                                        }
-                                    }
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                            }
                         )
                     }
                 },
                 bottomBar = {
-                    if (activeProductId == null && currentScreen != Screen.Checkout && currentScreen != Screen.Auth) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 8.dp
+                    if (showChrome) {
+                        SafsafahBottomBar(
+                            current = currentScreen,
+                            isLoggedIn = isLoggedIn,
+                            cartCount = cartUiState.cartItems.sumOf { it.qty },
+                            onSelect = { currentScreen = it }
+                        )
+                    }
+                },
+                floatingActionButton = {
+                    if (showChrome && wheelState.isAvailable &&
+                        (currentScreen == Screen.Home || currentScreen == Screen.Products)
+                    ) {
+                        FloatingActionButton(
+                            onClick = giftWheelViewModel::open,
+                            containerColor = Accent,
+                            modifier = Modifier.testTag("gift_wheel_button")
                         ) {
-                            if (!isLoggedIn) {
-                                // GUEST MODE (2 buttons)
-                                NavigationBarItem(
-                                    selected = currentScreen is Screen.Home,
-                                    onClick = { currentScreen = Screen.Home },
-                                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                                    label = { Text(getBilingualString(context, R.string.nav_home, isArabic), fontWeight = FontWeight.Bold) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Primary,
-                                        selectedTextColor = Primary,
-                                        indicatorColor = PrimaryLight
-                                    ),
-                                    modifier = Modifier.testTag("nav_home_tab")
-                                )
-
-                                NavigationBarItem(
-                                    selected = currentScreen is Screen.Products,
-                                    onClick = { currentScreen = Screen.Products },
-                                    icon = { Icon(Icons.Default.List, contentDescription = null) },
-                                    label = { Text(getBilingualString(context, R.string.nav_products, isArabic), fontWeight = FontWeight.Bold) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Primary,
-                                        selectedTextColor = Primary,
-                                        indicatorColor = PrimaryLight
-                                    ),
-                                    modifier = Modifier.testTag("nav_products_tab")
-                                )
-                            } else {
-                                // LOGGED-IN MODE (4 buttons)
-                                NavigationBarItem(
-                                    selected = currentScreen is Screen.Home,
-                                    onClick = { currentScreen = Screen.Home },
-                                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                                    label = { Text(getBilingualString(context, R.string.nav_home, isArabic), fontWeight = FontWeight.Bold) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Primary,
-                                        selectedTextColor = Primary,
-                                        indicatorColor = PrimaryLight
-                                    ),
-                                    modifier = Modifier.testTag("nav_home_tab")
-                                )
-
-                                NavigationBarItem(
-                                    selected = currentScreen is Screen.Products,
-                                    onClick = { currentScreen = Screen.Products },
-                                    icon = { Icon(Icons.Default.List, contentDescription = null) },
-                                    label = { Text(getBilingualString(context, R.string.nav_products, isArabic), fontWeight = FontWeight.Bold) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Primary,
-                                        selectedTextColor = Primary,
-                                        indicatorColor = PrimaryLight
-                                    ),
-                                    modifier = Modifier.testTag("nav_products_tab")
-                                )
-
-                                NavigationBarItem(
-                                    selected = currentScreen is Screen.Cart,
-                                    onClick = { currentScreen = Screen.Cart },
-                                    icon = {
-                                        BadgedBox(
-                                            badge = {
-                                                val cartCount = cartUiState.cartItems.sumOf { it.qty }
-                                                if (cartCount > 0) {
-                                                    Badge { Text(cartCount.toString()) }
-                                                }
-                                            }
-                                        ) {
-                                            Icon(Icons.Default.ShoppingCart, contentDescription = null)
-                                        }
-                                    },
-                                    label = { Text(getBilingualString(context, R.string.nav_cart, isArabic), fontWeight = FontWeight.Bold) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Primary,
-                                        selectedTextColor = Primary,
-                                        indicatorColor = PrimaryLight
-                                    ),
-                                    modifier = Modifier.testTag("nav_cart_tab")
-                                )
-
-                                NavigationBarItem(
-                                    selected = currentScreen is Screen.BeautyProfile,
-                                    onClick = { currentScreen = Screen.BeautyProfile },
-                                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                                    label = { Text(getBilingualString(context, R.string.nav_my_account, isArabic), fontWeight = FontWeight.Bold) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Primary,
-                                        selectedTextColor = Primary,
-                                        indicatorColor = PrimaryLight
-                                    ),
-                                    modifier = Modifier.testTag("nav_profile_tab")
-                                )
-                            }
+                            Text("🎁", fontSize = 24.sp)
                         }
                     }
                 },
+                snackbarHost = { SnackbarHost(snackbar) },
                 modifier = modifier
             ) { paddingValues ->
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(paddingValues)
+                        .consumeWindowInsets(paddingValues)
                 ) {
-                    val currentProductId = activeProductId
-
-                    if (currentProductId != null) {
-                        // Product Details Fullscreen view
-                        val product = productUiState.products.find { it.id == currentProductId }
-                            ?: productUiState.favorites.find { it.id == currentProductId }
-
-                        if (product != null) {
+                    val productId = activeProductId
+                    if (productId != null) {
+                        val listed = with(productUiState) {
+                            (products + newArrivals + bestSellers + offers + spotlight + sunCare + favorites)
+                                .firstOrNull { it.id == productId && it.descriptionAr.isNotEmpty() }
+                        }
+                        val product = listed ?: productUiState.selectedProduct?.takeIf { it.id == productId }
+                        if (product == null) {
+                            LaunchedEffect(productId) { productViewModel.selectProduct(productId) }
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                val error = productUiState.detailError
+                                if (error == null) {
+                                    CircularProgressIndicator(color = Primary)
+                                } else {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(error, color = TextSecondary, textAlign = TextAlign.Center)
+                                        TextButton(onClick = { productViewModel.selectProduct(productId) }) {
+                                            Text(AppLanguage.text("إعادة المحاولة", "Retry"), color = Primary)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            LaunchedEffect(productId) { Analytics.viewItem(product.toAnalyticsItem()) }
                             ProductDetailsScreen(
                                 product = product,
                                 isArabic = isArabic,
                                 isFavorite = productViewModel.isProductFavorite(product.id),
                                 onBack = { activeProductId = null },
                                 onToggleFavorite = { productViewModel.toggleFavorite(product) },
-                                onAddToCart = {
-                                    cartViewModel.addToCart(
-                                        productId = product.id,
-                                        nameAr = product.nameAr,
-                                        nameEn = product.nameEn,
-                                        price = product.price,
-                                        imageUrl = product.imageUrl,
-                                        brandAr = product.brandAr,
-                                        brandEn = product.brandEn
-                                    )
-                                    coroutineScope.launch {
-                                        drawerState.open()
-                                    }
+                                onAddToCart = { addToCart(product, openCart = true) }
+                            )
+                        }
+                    } else {
+                        when (currentScreen) {
+                            Screen.Auth -> AuthScreen(
+                                uiState = authUiState,
+                                isArabic = isArabic,
+                                onLogin = { id, pw -> authViewModel.login(id, pw) },
+                                onRegister = { name, email, phone, pw ->
+                                    authViewModel.register(name, email, phone, pw)
+                                },
+                                onSwitchMode = { authViewModel.switchMode(it) },
+                                onContinueAsGuest = { currentScreen = Screen.Home },
+                                onGoogleToken = authViewModel::loginWithGoogle,
+                                onGoogleError = authViewModel::showError
+                            )
+                            Screen.Checkout -> CheckoutScreen(
+                                uiState = cartUiState,
+                                isArabic = isArabic,
+                                onBack = {
+                                    cartViewModel.resetCheckout()
+                                    currentScreen = Screen.Home
+                                },
+                                onPlaceOrder = cartViewModel::checkout,
+                                isLoggedIn = isLoggedIn,
+                                initialName = authState.user?.name.orEmpty(),
+                                initialPhone = authState.user?.mobile.orEmpty(),
+                                initialCode = cartViewModel.savedCode(),
+                                onApplyPromo = cartViewModel::applyPromo,
+                                onDone = {
+                                    cartViewModel.resetCheckout()
+                                    currentScreen = Screen.Home
                                 }
                             )
-                        } else {
-                            // Fetch detail or fallback
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = Primary)
-                            }
-                            LaunchedEffect(currentProductId) {
-                                productViewModel.selectProduct(currentProductId)
-                            }
-                            val selectedDetail = productUiState.selectedProduct
-                            if (selectedDetail != null && selectedDetail.id == currentProductId) {
-                                ProductDetailsScreen(
-                                    product = selectedDetail,
-                                    isArabic = isArabic,
-                                    isFavorite = productViewModel.isProductFavorite(selectedDetail.id),
-                                    onBack = {
-                                        productViewModel.selectProduct(null)
-                                        activeProductId = null
-                                    },
-                                    onToggleFavorite = { productViewModel.toggleFavorite(selectedDetail) },
-                                    onAddToCart = {
-                                        cartViewModel.addToCart(
-                                            productId = selectedDetail.id,
-                                            nameAr = selectedDetail.nameAr,
-                                            nameEn = selectedDetail.nameEn,
-                                            price = selectedDetail.price,
-                                            imageUrl = selectedDetail.imageUrl,
-                                            brandAr = selectedDetail.brandAr,
-                                            brandEn = selectedDetail.brandEn
-                                        )
-                                        coroutineScope.launch {
-                                            drawerState.open()
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    } else if (currentScreen == Screen.Auth) {
-                        AuthScreen(
-                            uiState = authUiState,
-                            isArabic = isArabic,
-                            onLogin = { id, pw -> authViewModel.login(id, pw) },
-                            onRegister = { name, email, phone, pw ->
-                                authViewModel.register(name, email, phone, pw)
-                            },
-                            onSwitchMode = { authViewModel.switchMode(it) },
-                            onContinueAsGuest = { currentScreen = Screen.Home }
-                        )
-                    } else if (currentScreen == Screen.Checkout) {
-                        CheckoutScreen(
-                            uiState = cartUiState,
-                            isArabic = isArabic,
-                            onBack = {
-                                cartViewModel.resetCheckout()
-                                currentScreen = Screen.Products
-                            },
-                            onPlaceOrder = { name, address, phone ->
-                                cartViewModel.checkout(name, address, phone)
-                            }
-                        )
-                    } else {
-                        // Regular Screens based on selected tab
-                        when (currentScreen) {
-                            Screen.Home -> {
-                                HomeScreen(
-                                    uiState = productUiState,
-                                    isArabic = isArabic,
-                                    onNavigateToProducts = { currentScreen = Screen.Products },
-                                    onProductSelected = { id -> activeProductId = id },
-                                    onAddToCart = { prod ->
-                                        cartViewModel.addToCart(
-                                            productId = prod.id,
-                                            nameAr = prod.nameAr,
-                                            nameEn = prod.nameEn,
-                                            price = prod.price,
-                                            imageUrl = prod.imageUrl,
-                                            brandAr = prod.brandAr,
-                                            brandEn = prod.brandEn
-                                        )
-                                    }
-                                )
-                            }
-                            Screen.Products -> {
-                                ProductGridScreen(
-                                    uiState = productUiState,
-                                    isArabic = isArabic,
-                                    onProductSelected = { id -> activeProductId = id },
-                                    onCategorySelected = { cat -> productViewModel.selectCategory(cat) },
-                                    onBrandSelected = { brand -> productViewModel.selectBrand(brand) },
-                                    onSearchChanged = { query -> productViewModel.updateSearchQuery(query) },
-                                    onToggleSkinMatch = { productViewModel.toggleSkinMatch() },
-                                    onToggleFavorite = { prod -> productViewModel.toggleFavorite(prod) },
-                                    onAddToCart = { prod ->
-                                        cartViewModel.addToCart(
-                                            productId = prod.id,
-                                            nameAr = prod.nameAr,
-                                            nameEn = prod.nameEn,
-                                            price = prod.price,
-                                            imageUrl = prod.imageUrl,
-                                            brandAr = prod.brandAr,
-                                            brandEn = prod.brandEn
-                                        )
-                                    },
-                                    onNavigateToProfile = { currentScreen = Screen.BeautyProfile },
-                                    onUpdateFilters = { s, b, c, minP, maxP, disc, rec, skin, conc ->
-                                        productViewModel.updateFilters(s, b, c, minP, maxP, disc, rec, skin, conc)
-                                    },
-                                    onClearAllFilters = { productViewModel.clearAllFilters() },
-                                    onRemoveDiscountFilter = { productViewModel.removeDiscountFilter() }
-                                )
-                            }
-                            Screen.Favorites -> {
-                                FavoritesScreen(
-                                    uiState = productUiState,
-                                    isArabic = isArabic,
-                                    onProductSelected = { id -> activeProductId = id },
-                                    onRemoveFavorite = { prod -> productViewModel.toggleFavorite(prod) },
-                                    onAddToCart = { prod ->
-                                        cartViewModel.addToCart(
-                                            productId = prod.id,
-                                            nameAr = prod.nameAr,
-                                            nameEn = prod.nameEn,
-                                            price = prod.price,
-                                            imageUrl = prod.imageUrl,
-                                            brandAr = prod.brandAr,
-                                            brandEn = prod.brandEn
-                                        )
-                                    }
-                                )
-                            }
-                            Screen.Cart -> {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.background)
-                                ) {
-                                    CartDrawerContent(
-                                        uiState = cartUiState,
-                                        isArabic = isArabic,
-                                        onCloseCart = { currentScreen = Screen.Products },
-                                        onIncrementQty = { id, qty -> cartViewModel.incrementQty(id, qty) },
-                                        onDecrementQty = { id, qty -> cartViewModel.decrementQty(id, qty) },
-                                        onRemoveItem = { id -> cartViewModel.removeFromCart(id) },
-                                        onCheckout = { currentScreen = Screen.Checkout }
-                                    )
-                                }
-                            }
-                            Screen.BeautyProfile -> {
-                                BeautyProfileScreen(
-                                    viewModel = beautyProfileViewModel,
-                                    isArabic = isArabic
-                                )
-                            }
-                            else -> {}
+                            Screen.Home -> HomeScreen(
+                                uiState = productUiState,
+                                isArabic = isArabic,
+                                onProductSelected = { id -> activeProductId = id },
+                                onAddToCart = { addToCart(it, openCart = false) },
+                                onShowAll = { openCatalog() },
+                                onShowOffers = { openCatalog(saleOnly = true) },
+                                onShowCategory = { openCatalog(category = it) },
+                                onShowBrand = { openCatalog(brand = it) },
+                                onRetry = productViewModel::refresh
+                            )
+                            Screen.Products -> ProductGridScreen(
+                                uiState = productUiState,
+                                isArabic = isArabic,
+                                onProductSelected = { id -> activeProductId = id },
+                                onCategorySelected = { cat -> productViewModel.selectCategory(cat) },
+                                onBrandSelected = { brand -> productViewModel.selectBrand(brand) },
+                                onSearchChanged = { query -> productViewModel.updateSearchQuery(query) },
+                                onToggleSkinMatch = { productViewModel.toggleSkinMatch() },
+                                onToggleFavorite = { prod -> productViewModel.toggleFavorite(prod) },
+                                onAddToCart = { addToCart(it, openCart = false) },
+                                onNavigateToProfile = {
+                                    currentScreen = if (isLoggedIn) Screen.BeautyProfile else Screen.Auth
+                                },
+                                onUpdateFilters = { s, b, c, minP, maxP, disc, rec, skin, conc ->
+                                    productViewModel.updateFilters(s, b, c, minP, maxP, disc, rec, skin, conc)
+                                },
+                                onClearAllFilters = { productViewModel.clearAllFilters() },
+                                onRemoveDiscountFilter = { productViewModel.removeDiscountFilter() },
+                                onLoadMore = productViewModel::loadMore,
+                                onRetry = productViewModel::refresh
+                            )
+                            Screen.Favorites -> FavoritesScreen(
+                                uiState = productUiState,
+                                isArabic = isArabic,
+                                onProductSelected = { id -> activeProductId = id },
+                                onRemoveFavorite = { prod -> productViewModel.toggleFavorite(prod) },
+                                onAddToCart = { addToCart(it, openCart = false) }
+                            )
+                            Screen.Cart -> CartDrawerContent(
+                                uiState = cartUiState,
+                                isArabic = isArabic,
+                                onCloseCart = { currentScreen = Screen.Products },
+                                onIncrementQty = { id, qty -> cartViewModel.incrementQty(id, qty) },
+                                onDecrementQty = { id, qty -> cartViewModel.decrementQty(id, qty) },
+                                onRemoveItem = { id -> cartViewModel.removeFromCart(id) },
+                                onCheckout = { startCheckout() },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Screen.BeautyProfile -> BeautyProfileScreen(
+                                viewModel = beautyProfileViewModel,
+                                isArabic = isArabic
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SafsafahTopBar(
+    cartCount: Int,
+    isLoggedIn: Boolean,
+    privacyUrl: String?,
+    onCart: () -> Unit,
+    onFavorites: () -> Unit,
+    onSignInOrOut: () -> Unit
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+
+    TopAppBar(
+        title = { Text("SAFSAFAH", fontWeight = FontWeight.Bold, color = Primary, letterSpacing = 1.sp) },
+        actions = {
+            IconButton(onClick = onFavorites, modifier = Modifier.testTag("favorites_btn")) {
+                Icon(Icons.Outlined.FavoriteBorder, AppLanguage.text("المفضلة", "Favorites"), tint = Primary)
+            }
+            IconButton(onClick = onCart, modifier = Modifier.testTag("cart_badge_container")) {
+                BadgedBox(badge = { if (cartCount > 0) Badge(containerColor = Accent) { Text(cartCount.toString()) } }) {
+                    Icon(Icons.Default.ShoppingCart, AppLanguage.text("السلة", "Cart"), tint = Primary)
+                }
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("menu_btn")) {
+                    Icon(Icons.Default.MoreVert, AppLanguage.text("القائمة", "Menu"), tint = Primary)
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (isLoggedIn) AppLanguage.text("تسجيل الخروج", "Log out")
+                                else AppLanguage.text("تسجيل الدخول", "Sign in")
+                            )
+                        },
+                        onClick = { menuOpen = false; onSignInOrOut() },
+                        modifier = Modifier.testTag("login_mode_btn")
+                    )
+                    DropdownMenuItem(
+                        text = { Text(AppLanguage.text("English", "العربية")) },
+                        onClick = { menuOpen = false; AppLanguage.isArabic = !AppLanguage.isArabic },
+                        modifier = Modifier.testTag("language_toggle_btn")
+                    )
+                    if (privacyUrl != null) {
+                        DropdownMenuItem(
+                            text = { Text(AppLanguage.text("سياسة الخصوصية", "Privacy Policy")) },
+                            onClick = { menuOpen = false; uriHandler.openUri(privacyUrl) },
+                            modifier = Modifier.testTag("privacy_btn")
+                        )
+                    }
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+    )
+}
+
+@Composable
+private fun SafsafahBottomBar(
+    current: Screen,
+    isLoggedIn: Boolean,
+    cartCount: Int,
+    onSelect: (Screen) -> Unit
+) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 8.dp) {
+        @Composable
+        fun RowScope.item(screen: Screen, label: Int, tag: String, icon: @Composable () -> Unit) {
+            NavigationBarItem(
+                selected = current == screen,
+                onClick = { onSelect(screen) },
+                icon = icon,
+                label = { Text(stringResource(label), fontWeight = FontWeight.Bold) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = Primary,
+                    selectedTextColor = Primary,
+                    indicatorColor = PrimaryLight
+                ),
+                modifier = Modifier.testTag(tag)
+            )
+        }
+        item(Screen.Home, R.string.nav_home, "nav_home_tab") { Icon(Icons.Default.Home, null) }
+        item(Screen.Products, R.string.nav_products, "nav_products_tab") { Icon(Icons.Default.List, null) }
+        if (isLoggedIn) {
+            item(Screen.Cart, R.string.nav_cart, "nav_cart_tab") {
+                BadgedBox(badge = { if (cartCount > 0) Badge { Text(cartCount.toString()) } }) {
+                    Icon(Icons.Default.ShoppingCart, null)
+                }
+            }
+            item(Screen.BeautyProfile, R.string.nav_my_account, "nav_profile_tab") { Icon(Icons.Default.Person, null) }
         }
     }
 }
@@ -556,112 +491,88 @@ private fun homeFormatPrice(price: Double, isArabic: Boolean): String {
 fun HomeScreen(
     uiState: ProductUiState,
     isArabic: Boolean,
-    onNavigateToProducts: () -> Unit,
     onProductSelected: (String) -> Unit,
     onAddToCart: (Product) -> Unit,
+    onShowAll: () -> Unit,
+    onShowOffers: () -> Unit,
+    onShowCategory: (String) -> Unit,
+    onShowBrand: (String) -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val products = uiState.products
-
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // 1. Top announcement strip
         HomeAnnouncementBar(isArabic)
+        HomeSearchBar(isArabic, onShowAll)
+        HomeHeroBanner(isArabic, onShowAll)
 
-        // 2. Search bar
-        HomeSearchBar(isArabic, onNavigateToProducts)
+        if (uiState.isHomeLoading) {
+            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Primary)
+            }
+        }
+        uiState.homeError?.let { message ->
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(message, color = TextSecondary, textAlign = TextAlign.Center)
+                TextButton(onClick = onRetry) {
+                    Text(if (isArabic) "إعادة المحاولة" else "Retry", color = Primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
 
-        // 3. Hero banner
-        HomeHeroBanner(isArabic, onNavigateToProducts)
+        @Composable
+        fun section(title: String, products: List<Product>, onMore: () -> Unit) {
+            if (products.isEmpty()) return
+            HomeSectionHeader(title, if (isArabic) "المزيد" else "More", onMore)
+            HomeProductRow(products, isArabic, onProductSelected, onAddToCart)
+        }
 
-        // 4. Offers & Discounts
-        HomeSectionHeader(
-            title = if (isArabic) "عروض وتخفيضات" else "Offers & Discounts",
-            actionLabel = if (isArabic) "المزيد" else "More",
-            onAction = onNavigateToProducts
-        )
-        HomeProductRow(
-            products = products.filter { it.id == "1" || it.id == "3" || it.id == "5" }.ifEmpty { products },
-            isArabic = isArabic,
-            onProductSelected = onProductSelected,
-            onAddToCart = onAddToCart
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // 5. Trust badges
-        HomeTrustBadges(isArabic)
-
-        // 6. New arrivals
-        HomeSectionHeader(
-            title = if (isArabic) "وصل حديثاً" else "New Arrivals",
-            actionLabel = if (isArabic) "المزيد" else "More",
-            onAction = onNavigateToProducts
-        )
-        HomeProductRow(products, isArabic, onProductSelected, onAddToCart)
-
-        // 7. Shop by category
-        HomeSectionHeader(
-            title = if (isArabic) "تسوق حسب الفئة" else "Shop by Category",
-            actionLabel = if (isArabic) "الكل" else "All",
-            onAction = onNavigateToProducts
-        )
-        HomeCategoryRow(uiState.categories, isArabic, onNavigateToProducts)
-
-        // 8. Some By Mi brand section
-        HomeSectionHeader(
-            title = if (isArabic) "تسوق Some By Mi" else "Shop Some By Mi",
-            actionLabel = if (isArabic) "المزيد" else "More",
-            onAction = onNavigateToProducts
-        )
-        HomeProductRow(
-            products = products.filter { it.brandEn == "Some By Mi" }.ifEmpty { products.reversed() },
-            isArabic = isArabic,
-            onProductSelected = onProductSelected,
-            onAddToCart = onAddToCart
-        )
+        section(if (isArabic) "عروض وتخفيضات" else "Offers & Discounts", uiState.offers, onShowOffers)
 
         Spacer(modifier = Modifier.height(8.dp))
+        HomeTrustBadges(isArabic, uiState.offers.maxOfOrNull { it.discountPercentage ?: 0 } ?: 0)
 
-        // 9. Promotional face banner
-        HomePromoBanner(isArabic, onNavigateToProducts)
+        section(if (isArabic) "وصل حديثاً" else "New Arrivals", uiState.newArrivals, onShowAll)
 
-        // 10. Sun protection
-        HomeSectionHeader(
-            title = if (isArabic) "منتجات الحماية من الشمس" else "Sun Protection",
-            actionLabel = if (isArabic) "المزيد" else "More",
-            onAction = onNavigateToProducts
-        )
-        HomeProductRow(products.reversed(), isArabic, onProductSelected, onAddToCart)
+        if (uiState.categories.isNotEmpty()) {
+            HomeSectionHeader(
+                title = if (isArabic) "تسوق حسب الفئة" else "Shop by Category",
+                actionLabel = if (isArabic) "الكل" else "All",
+                onAction = onShowAll
+            )
+            HomeCategoryRow(uiState.categories, isArabic, onShowCategory)
+        }
 
-        // 11. Shop by brand
-        HomeSectionHeader(
-            title = if (isArabic) "تسوق حسب العلامة التجارية" else "Shop by Brand",
-            actionLabel = if (isArabic) "الكل" else "All",
-            onAction = onNavigateToProducts
-        )
-        HomeBrandGrid(uiState.brands, onNavigateToProducts)
+        section(if (isArabic) "تسوق Some By Mi" else "Shop Some By Mi", uiState.spotlight) {
+            onShowBrand("Some By Mi")
+        }
 
-        // 12. Best sellers
-        HomeSectionHeader(
-            title = if (isArabic) "الأكثر مبيعاً" else "Best Sellers",
-            actionLabel = if (isArabic) "المزيد" else "More",
-            onAction = onNavigateToProducts
-        )
-        HomeProductRow(
-            products = products.sortedByDescending { it.rating },
-            isArabic = isArabic,
-            onProductSelected = onProductSelected,
-            onAddToCart = onAddToCart
-        )
+        Spacer(modifier = Modifier.height(8.dp))
+        HomePromoBanner(isArabic, onShowAll)
+
+        section(if (isArabic) "منتجات الحماية من الشمس" else "Sun Protection", uiState.sunCare) {
+            onShowCategory("Sunscreen")
+        }
+
+        if (uiState.brands.isNotEmpty()) {
+            HomeSectionHeader(
+                title = if (isArabic) "تسوق حسب العلامة التجارية" else "Shop by Brand",
+                actionLabel = if (isArabic) "الكل" else "All",
+                onAction = onShowAll
+            )
+            HomeBrandGrid(uiState.brands, onShowBrand)
+        }
+
+        section(if (isArabic) "الأكثر مبيعاً" else "Best Sellers", uiState.bestSellers, onShowAll)
 
         Spacer(modifier = Modifier.height(24.dp))
-
-        // 13. Footer
         HomeFooter(isArabic)
     }
 }
@@ -856,8 +767,8 @@ private fun HomeProductCard(
     onClick: () -> Unit,
     onAddToCart: () -> Unit
 ) {
-    val hasDiscount = product.id == "1" || product.id == "3" || product.id == "5"
-    val discountText = if (product.id == "3") "-20%" else "-15%"
+    val hasDiscount = product.hasDiscount
+    val discountText = "\u200E-${product.discountPercentage ?: 0}%"
 
     Card(
         modifier = Modifier
@@ -955,12 +866,16 @@ private fun HomeProductCard(
 }
 
 @Composable
-private fun HomeTrustBadges(isArabic: Boolean) {
-    data class Badge(val line1: String, val line2: String, val color: Color)
+private fun HomeTrustBadges(isArabic: Boolean, maxDiscount: Int) {
+    data class TrustBadge(val line1: String, val line2: String, val color: Color)
     val badges = listOf(
-        Badge(if (isArabic) "أصلي" else "Original", "100%", Primary),
-        Badge(if (isArabic) "الدفع عند" else "Cash on", if (isArabic) "الاستلام" else "Delivery", Accent),
-        Badge(if (isArabic) "خصم حتى" else "Up to", "20%", HomeCoral)
+        TrustBadge(if (isArabic) "أصلي" else "Original", "100%", Primary),
+        TrustBadge(if (isArabic) "الدفع عند" else "Cash on", if (isArabic) "الاستلام" else "Delivery", Accent),
+        if (maxDiscount > 0) {
+            TrustBadge(if (isArabic) "خصم حتى" else "Up to", "$maxDiscount%", HomeCoral)
+        } else {
+            TrustBadge(if (isArabic) "توصيل" else "Delivery", if (isArabic) "لكل مصر" else "All Egypt", HomeCoral)
+        }
     )
     Row(
         modifier = Modifier
@@ -1004,7 +919,7 @@ private fun HomeTrustBadges(isArabic: Boolean) {
 private fun HomeCategoryRow(
     categories: List<Category>,
     isArabic: Boolean,
-    onNavigateToProducts: () -> Unit
+    onCategory: (String) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -1018,7 +933,7 @@ private fun HomeCategoryRow(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .width(76.dp)
-                    .clickable { onNavigateToProducts() }
+                    .clickable { onCategory(category.nameEn) }
             ) {
                 AsyncImage(
                     model = category.imageUrl,
@@ -1108,7 +1023,7 @@ private fun HomePromoBanner(isArabic: Boolean, onNavigateToProducts: () -> Unit)
 @Composable
 private fun HomeBrandGrid(
     brands: List<Brand>,
-    onNavigateToProducts: () -> Unit
+    onBrand: (String) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -1124,7 +1039,7 @@ private fun HomeBrandGrid(
                     .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surface)
                     .border(1.dp, PrimaryLight, RoundedCornerShape(12.dp))
-                    .clickable { onNavigateToProducts() },
+                    .clickable { onBrand(brand.nameEn) },
                 contentAlignment = Alignment.Center
             ) {
                 Text(

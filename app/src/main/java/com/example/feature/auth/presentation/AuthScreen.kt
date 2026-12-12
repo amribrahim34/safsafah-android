@@ -11,6 +11,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import com.example.ui.findActivity
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -30,6 +34,8 @@ fun AuthScreen(
     onRegister: (name: String, email: String, phone: String, password: String) -> Unit,
     onSwitchMode: (AuthMode) -> Unit,
     onContinueAsGuest: () -> Unit,
+    onGoogleToken: (String) -> Unit,
+    onGoogleError: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var name by remember { mutableStateOf("") }
@@ -39,6 +45,8 @@ fun AuthScreen(
     var password by remember { mutableStateOf("") }
 
     val isLogin = uiState.mode == AuthMode.LOGIN
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Primary,
         unfocusedBorderColor = Color.Gray,
@@ -161,6 +169,30 @@ fun AuthScreen(
                     },
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
+                )
+            }
+        }
+
+        if (uiState.isGoogleAvailable) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        when (val result = requestGoogleIdToken(context.findActivity())) {
+                            is GoogleSignInResult.Token -> onGoogleToken(result.idToken)
+                            is GoogleSignInResult.Failed -> onGoogleError(result.message)
+                            GoogleSignInResult.Cancelled -> Unit
+                        }
+                    }
+                },
+                enabled = !uiState.isSubmitting,
+                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("google_sign_in"),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = if (isArabic) "المتابعة بحساب جوجل" else "Continue with Google",
+                    fontWeight = FontWeight.Bold,
+                    color = Primary
                 )
             }
         }

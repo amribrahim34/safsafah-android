@@ -3,6 +3,7 @@ package com.example.feature.auth.data.repository
 import com.example.core.session.AuthUser
 import com.example.core.session.SessionManager
 import com.example.feature.auth.data.remote.AuthApi
+import com.example.feature.auth.data.remote.GoogleLoginRequestDto
 import com.example.feature.auth.data.remote.LoginRequestDto
 import com.example.feature.auth.data.remote.RegisterRequestDto
 import com.example.feature.auth.domain.repository.AuthRepository
@@ -43,6 +44,16 @@ class AuthRepositoryImpl(
         sessionManager.saveSession(response.token, user)
         user
     }
+
+    override suspend fun loginWithGoogle(idToken: String): Result<Boolean> = runCatching {
+        val response = authApi.google(GoogleLoginRequestDto(idToken))
+        sessionManager.saveSession(response.token, response.user.toDomain())
+        response.isNewUser
+    }
+
+    override suspend fun isGoogleSignInAvailable(): Boolean = runCatching {
+        authApi.probeGoogle(emptyMap()).code() == 422
+    }.getOrDefault(false)
 
     override fun logout() {
         sessionManager.clear()

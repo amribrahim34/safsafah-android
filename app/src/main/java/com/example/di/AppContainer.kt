@@ -6,6 +6,8 @@ import com.example.core.network.ApiClient
 import com.example.core.session.SessionManager
 import com.example.feature.auth.data.repository.AuthRepositoryImpl
 import com.example.feature.auth.domain.repository.AuthRepository
+import com.example.feature.auth.domain.usecase.GoogleLoginUseCase
+import com.example.feature.giftwheel.WonCodeStore
 import com.example.feature.auth.domain.usecase.LoginUseCase
 import com.example.feature.auth.domain.usecase.LogoutUseCase
 import com.example.feature.auth.domain.usecase.RegisterUseCase
@@ -73,6 +75,10 @@ class AppContainer(private val context: Context) {
         OrderRepositoryImpl(apiClient.orderApi, sessionManager)
     }
 
+    // --- Gift wheel ---
+    val giftWheelApi get() = apiClient.giftWheelApi
+    val wonCodeStore: WonCodeStore by lazy { WonCodeStore(context) }
+
     // --- Product use cases ---
     val getProductsUseCase: GetProductsUseCase by lazy { GetProductsUseCase(productRepository) }
     val getProductDetailsUseCase: GetProductDetailsUseCase by lazy { GetProductDetailsUseCase(productRepository) }
@@ -97,4 +103,5 @@ class AppContainer(private val context: Context) {
     val loginUseCase: LoginUseCase by lazy { LoginUseCase(authRepository) }
     val registerUseCase: RegisterUseCase by lazy { RegisterUseCase(authRepository) }
     val logoutUseCase: LogoutUseCase by lazy { LogoutUseCase(authRepository) }
+    val googleLoginUseCase: GoogleLoginUseCase by lazy { GoogleLoginUseCase(authRepository) }
 }

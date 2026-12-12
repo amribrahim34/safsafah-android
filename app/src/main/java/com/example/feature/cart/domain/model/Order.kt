@@ -2,6 +2,9 @@ package com.example.feature.cart.domain.model
 
 import kotlinx.serialization.Serializable
 
+/** The server's totals for the cart with a promo code applied (subtotal is before product discounts). */
+data class PromoQuote(val code: String, val subtotal: Double, val discount: Double)
+
 @Serializable
 data class Order(
     val id: Int,

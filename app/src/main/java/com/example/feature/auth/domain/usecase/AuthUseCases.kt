@@ -20,3 +20,8 @@ class RegisterUseCase(private val repository: AuthRepository) {
 class LogoutUseCase(private val repository: AuthRepository) {
     operator fun invoke() = repository.logout()
 }
+
+class GoogleLoginUseCase(private val repository: AuthRepository) {
+    suspend operator fun invoke(idToken: String): Result<Boolean> = repository.loginWithGoogle(idToken)
+    suspend fun isAvailable(): Boolean = repository.isGoogleSignInAvailable()
+}

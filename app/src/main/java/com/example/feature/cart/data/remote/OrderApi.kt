@@ -3,6 +3,8 @@ package com.example.feature.cart.data.remote
 import com.example.core.network.DataEnvelope
 import com.example.core.network.PaginatedEnvelope
 import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.Path
 import retrofit2.http.GET
 import retrofit2.http.POST
 
@@ -23,6 +25,15 @@ interface OrderApi {
 
     @GET("orders/paginated")
     suspend fun getOrders(): PaginatedEnvelope<OrderDto>
+
+    @GET("cart")
+    suspend fun getCart(): DataEnvelope<CartDto>
+
+    @DELETE("cart/items/{id}")
+    suspend fun removeCartItem(@Path("id") id: Int): DataEnvelope<CartDto>
+
+    @POST("cart/promo-code")
+    suspend fun applyPromoCode(@Body request: PromoCodeRequestDto): DataEnvelope<CartDto>
 
     /** Adds an item to the authenticated user's server cart. */
     @POST("cart/items")

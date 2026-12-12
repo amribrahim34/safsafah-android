@@ -113,7 +113,7 @@ fun CartDrawerContent(
                 }
             } else {
                 // Free Delivery Progress Banner
-                val deliveryThreshold = 2000.0
+                val deliveryThreshold = 2001.0
                 val subtotal = uiState.subtotal
                 val progress = (subtotal / deliveryThreshold).toFloat().coerceIn(0f, 1f)
                 val remaining = deliveryThreshold - subtotal
@@ -345,19 +345,7 @@ fun CartItemRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconButton(
-                        onClick = onDecrement,
-                        modifier = Modifier
-                            .size(24.dp)
-                            .background(PrimaryLight, RoundedCornerShape(4.dp))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Decrease",
-                            tint = Primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+                    QuantityButton(Icons.Default.KeyboardArrowDown, "Decrease", onDecrement)
 
                     Text(
                         text = item.qty.toString(),
@@ -366,24 +354,32 @@ fun CartItemRow(
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
 
-                    IconButton(
-                        onClick = onIncrement,
-                        modifier = Modifier
-                            .size(24.dp)
-                            .background(PrimaryLight, RoundedCornerShape(4.dp))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Increase",
-                            tint = Primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+                    QuantityButton(Icons.Default.Add, "Increase", onIncrement)
                 }
             }
         }
     }
 }
+
+@Composable
+private fun QuantityButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(PrimaryLight)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(imageVector = icon, contentDescription = description, tint = Primary, modifier = Modifier.size(18.dp))
+    }
+}
+
+private val EGYPT_MOBILE = Regex("^(\\+?20|0)?1[0125]\\d{8}$")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -391,12 +387,25 @@ fun CheckoutScreen(
     uiState: CartUiState,
     isArabic: Boolean,
     onBack: () -> Unit,
-    onPlaceOrder: (name: String, address: String, phone: String) -> Unit,
+    onPlaceOrder: (name: String, address: String, phone: String, notes: String?) -> Unit,
+    isLoggedIn: Boolean,
+    initialName: String,
+    initialPhone: String,
+    initialCode: String,
+    onApplyPromo: (String) -> Unit,
+    onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var name by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf(initialName) }
     var address by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf(initialPhone) }
+    var notes by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf(initialCode) }
+    val promo = uiState.promo
+    val shownSubtotal = promo?.subtotal ?: uiState.subtotal
+    val freeShipping = shownSubtotal > 2000.0
+    val shipping = if (freeShipping) 0.0 else 50.0
+    val shownTotal = shownSubtotal - (promo?.discount ?: 0.0) + shipping
     var nameError by remember { mutableStateOf(false) }
     var addressError by remember { mutableStateOf(false) }
     var phoneError by remember { mutableStateOf(false) }
@@ -444,14 +453,26 @@ fun CheckoutScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = if (isArabic) "سيصلك طلبك خلال ٢-٤ أيام عمل في جميع محافظات مصر." else "Your order will arrive within 2-4 working days across Egypt.",
+                        text = if (isArabic) "سيصلك طلبك خلال ٣-٧ أيام عمل في جميع محافظات مصر." else "Your order will arrive within 3-7 working days across Egypt.",
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
                         color = TextSecondary
                     )
+                    uiState.placedOrder?.let { order ->
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = if (isArabic) {
+                                "طلب رقم ${order.id} · الإجمالي ${order.total.toInt()} ج.م"
+                            } else {
+                                "Order #${order.id} · Total EGP ${order.total.toInt()}"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                     Spacer(modifier = Modifier.height(32.dp))
                     Button(
-                        onClick = onBack,
+                        onClick = onDone,
                         colors = ButtonDefaults.buttonColors(containerColor = Primary),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.width(200.dp)
@@ -495,7 +516,7 @@ fun CheckoutScreen(
                                 ) {
                                     Text(stringResource(R.string.subtotal), color = TextSecondary)
                                     Text(
-                                        text = if (isArabic) "${uiState.subtotal.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${uiState.subtotal.toInt()}",
+                                        text = if (isArabic) "${shownSubtotal.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${shownSubtotal.toInt()}",
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -506,14 +527,24 @@ fun CheckoutScreen(
                                 ) {
                                     Text(stringResource(R.string.delivery_fee), color = TextSecondary)
                                     Text(
-                                        text = if (uiState.isFreeDelivery) {
+                                        text = if (freeShipping) {
                                             stringResource(R.string.free)
                                         } else {
-                                            if (isArabic) "${uiState.deliveryFee.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${uiState.deliveryFee.toInt()}"
+                                            if (isArabic) "${shipping.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${shipping.toInt()}"
                                         },
                                         fontWeight = FontWeight.Medium,
-                                        color = if (uiState.isFreeDelivery) Primary else TextPrimary
+                                        color = if (freeShipping) Primary else TextPrimary
                                     )
+                                }
+                                promo?.let {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(if (isArabic) "خصم ${it.code}" else "Discount ${it.code}", color = TextSecondary)
+                                        Text("-${it.discount.toInt()} ${stringResource(R.string.egp)}", color = Primary)
+                                    }
                                 }
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Divider(color = MaterialTheme.colorScheme.surfaceVariant)
@@ -528,13 +559,48 @@ fun CheckoutScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = if (isArabic) "${uiState.total.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${uiState.total.toInt()}",
+                                        text = if (isArabic) "${shownTotal.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${shownTotal.toInt()}",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = Primary
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    item {
+                        if (isLoggedIn) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = code,
+                                    onValueChange = { code = it },
+                                    label = { Text(if (isArabic) "كود الخصم" else "Promo code") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f).testTag("promo_input")
+                                )
+                                Button(
+                                    onClick = { onApplyPromo(code) },
+                                    enabled = code.isNotBlank() && !uiState.isApplyingPromo,
+                                    colors = ButtonDefaults.buttonColors(containerColor = Accent),
+                                    modifier = Modifier.testTag("promo_apply")
+                                ) {
+                                    Text(if (isArabic) "تطبيق" else "Apply")
+                                }
+                            }
+                            uiState.promoError?.let {
+                                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else {
+                            Text(
+                                if (isArabic) "عندك كود خصم؟ سجّلي الدخول علشان تستخدميه."
+                                else "Have a promo code? Sign in to use it.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
                         }
                     }
 
@@ -626,7 +692,7 @@ fun CheckoutScreen(
                                 value = phone,
                                 onValueChange = {
                                     phone = it
-                                    phoneError = it.length < 11
+                                    phoneError = !it.matches(EGYPT_MOBILE)
                                 },
                                 label = { Text(stringResource(R.string.phone_number)) },
                                 modifier = Modifier
@@ -639,6 +705,12 @@ fun CheckoutScreen(
                                     unfocusedBorderColor = Color.Gray,
                                     focusedLabelColor = Primary
                                 )
+                            )
+                            OutlinedTextField(
+                                value = notes,
+                                onValueChange = { notes = it },
+                                label = { Text(if (isArabic) "ملاحظات للتوصيل (اختياري)" else "Delivery notes (optional)") },
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
@@ -660,12 +732,12 @@ fun CheckoutScreen(
                     onClick = {
                         val isNameEmpty = name.isBlank()
                         val isAddrEmpty = address.isEmpty()
-                        val isPhoneInvalid = phone.length < 11
+                        val isPhoneInvalid = !phone.trim().matches(EGYPT_MOBILE)
                         nameError = isNameEmpty
                         addressError = isAddrEmpty
                         phoneError = isPhoneInvalid
                         if (!isNameEmpty && !isAddrEmpty && !isPhoneInvalid) {
-                            onPlaceOrder(name, address, phone)
+                            onPlaceOrder(name.trim(), address.trim(), phone.trim(), notes.trim().ifBlank { null })
                         }
                     },
                     enabled = !uiState.isPlacingOrder,

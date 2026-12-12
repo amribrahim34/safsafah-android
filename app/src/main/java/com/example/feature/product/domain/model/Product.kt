@@ -28,7 +28,8 @@ data class Product(
     val originalPrice: Double = price,
     val discountPercentage: Int? = null,
     val isRecommended: Boolean = false,
-    val isInWishlist: Boolean = false
+    val isInWishlist: Boolean = false,
+    val inStock: Boolean = true
 ) {
     fun name(isArabic: Boolean): String = if (isArabic) nameAr else nameEn
     fun brand(isArabic: Boolean): String = if (isArabic) brandAr else brandEn
@@ -39,6 +40,9 @@ data class Product(
 
     /** True when the effective price is below the original (a discount is active). */
     val hasDiscount: Boolean get() = originalPrice > price
+
+    fun toAnalyticsItem(quantity: Int = 1) =
+        com.example.core.Analytics.Item(id, nameEn.ifBlank { nameAr }, brandEn.ifBlank { brandAr }, price, quantity)
 }
 
 @Serializable

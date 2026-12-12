@@ -33,6 +33,9 @@ data class StoreOrderRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class PromoCodeRequestDto(val code: String)
+
+@JsonClass(generateAdapter = true)
 data class AddCartItemDto(
     val productId: Int,
     val quantity: Int

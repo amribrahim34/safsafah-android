@@ -5,6 +5,7 @@ import com.example.core.session.SessionManager
 import com.example.feature.auth.data.remote.AuthApi
 import com.example.feature.beautyprofile.data.remote.BeautyProfileApi
 import com.example.feature.cart.data.remote.OrderApi
+import com.example.feature.giftwheel.GiftWheelApi
 import com.example.feature.product.data.remote.ProductApi
 import com.example.feature.product.data.remote.WishlistApi
 import com.squareup.moshi.Moshi
@@ -31,8 +32,9 @@ class ApiClient(sessionManager: SessionManager) {
         .addInterceptor(AuthInterceptor(sessionManager))
         .addInterceptor(
             HttpLoggingInterceptor().apply {
+                // No bodies or tokens in logcat: requests carry passwords and personal data.
                 level = if (BuildConfig.DEBUG) {
-                    HttpLoggingInterceptor.Level.BODY
+                    HttpLoggingInterceptor.Level.BASIC
                 } else {
                     HttpLoggingInterceptor.Level.NONE
                 }
@@ -54,4 +56,5 @@ class ApiClient(sessionManager: SessionManager) {
     val wishlistApi: WishlistApi = retrofit.create(WishlistApi::class.java)
     val orderApi: OrderApi = retrofit.create(OrderApi::class.java)
     val beautyProfileApi: BeautyProfileApi = retrofit.create(BeautyProfileApi::class.java)
+    val giftWheelApi: GiftWheelApi = retrofit.create(GiftWheelApi::class.java)
 }

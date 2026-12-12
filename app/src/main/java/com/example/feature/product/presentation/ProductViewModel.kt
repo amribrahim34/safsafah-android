@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.SafsafahApplication
+import com.example.core.Analytics
 import com.example.core.network.toUserMessage
 import com.example.core.session.SessionManager
 import com.example.feature.beautyprofile.domain.model.BeautyProfile
@@ -19,6 +20,10 @@ import com.example.feature.product.domain.model.ProductQuery
 import com.example.feature.product.domain.repository.ProductRepository
 import com.example.feature.product.domain.usecase.GetProductDetailsUseCase
 import com.example.feature.product.domain.usecase.GetProductsUseCase
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +45,20 @@ data class ProductUiState(
     val userBeautyProfile: BeautyProfile = BeautyProfile(),
     val isLoading: Boolean = false,
     val error: String? = null,
+    val totalProducts: Int = 0,
+    val page: Int = 1,
+    val hasNextPage: Boolean = false,
+    val isLoadingMore: Boolean = false,
+
+    // Home screen sections:
+    val newArrivals: List<Product> = emptyList(),
+    val bestSellers: List<Product> = emptyList(),
+    val offers: List<Product> = emptyList(),
+    val spotlight: List<Product> = emptyList(),
+    val sunCare: List<Product> = emptyList(),
+    val isHomeLoading: Boolean = true,
+    val homeError: String? = null,
+    val detailError: String? = null,
 
     // Custom Filter Sheet state:
     val filterSearchQuery: String = "",
@@ -80,21 +99,57 @@ class ProductViewModel(
     /** Server-provided filter options (with IDs), used to translate UI selections. */
     private var filterOptions = FilterOptions()
 
+    private var loadJob: Job? = null
+
     init {
-        loadFilterOptions()
+        refresh()
         observeFavoritesAndProfile()
         observeSession()
-        loadProducts()
     }
 
-    private fun loadFilterOptions() {
+    /** (Re)loads everything, also used by the retry button. */
+    fun refresh() {
         viewModelScope.launch {
             productRepository.getFilterOptions().onSuccess { options ->
                 filterOptions = options
-                _uiState.value = _uiState.value.copy(
-                    categories = options.categories,
-                    brands = options.brands
-                )
+                _uiState.update { it.copy(categories = options.categories, brands = options.brands) }
+                loadHomeSections()
+            }
+        }
+        loadHome()
+        loadProducts()
+    }
+
+    private fun loadHome() {
+        _uiState.update { it.copy(isHomeLoading = true, homeError = null) }
+        viewModelScope.launch {
+            productRepository.getHome()
+                .onSuccess { home ->
+                    _uiState.update {
+                        it.copy(newArrivals = home.newArrivals, bestSellers = home.featuredProducts, isHomeLoading = false)
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isHomeLoading = false, homeError = err.toUserMessage()) }
+                }
+        }
+    }
+
+    private fun loadHomeSections() {
+        fun section(query: ProductQuery, apply: (ProductUiState, List<Product>) -> ProductUiState) {
+            viewModelScope.launch {
+                getProductsUseCase(query).onSuccess { page -> _uiState.update { apply(it, page.products) } }
+            }
+        }
+        section(ProductQuery(limit = 10, onSale = true)) { state, products -> state.copy(offers = products) }
+        filterOptions.brands.firstOrNull { it.nameEn.equals(SPOTLIGHT_BRAND, true) }?.let { brand ->
+            section(ProductQuery(limit = 10, brandIds = listOf(brand.id))) { state, products ->
+                state.copy(spotlight = products)
+            }
+        }
+        filterOptions.categories.firstOrNull { it.nameEn.equals("Sunscreen", true) }?.let { category ->
+            section(ProductQuery(limit = 10, categoryIds = listOf(category.id))) { state, products ->
+                state.copy(sunCare = products)
             }
         }
     }
@@ -125,24 +180,76 @@ class ProductViewModel(
         }
     }
 
-    fun loadProducts() {
-        _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-        viewModelScope.launch {
-            getProductsUseCase(buildQuery())
-                .onSuccess { page ->
-                    _uiState.value = _uiState.value.copy(products = page.products, isLoading = false)
+    fun loadProducts(debounceMs: Long = 0) {
+        loadJob?.cancel()
+        _uiState.update { it.copy(isLoading = true, isLoadingMore = false, error = null) }
+        loadJob = viewModelScope.launch {
+            delay(debounceMs)
+            val query = buildQuery(page = 1)
+            query.searchQuery?.let(Analytics::search)
+            getProductsUseCase(query)
+                .onSuccess { result ->
+                    _uiState.update {
+                        it.copy(
+                            products = result.products,
+                            page = 1,
+                            hasNextPage = result.hasNextPage,
+                            totalProducts = result.total,
+                            isLoading = false
+                        )
+                    }
                 }
                 .onFailure { err ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        error = err.toUserMessage("Failed to load products")
-                    )
+                    if (err is CancellationException) throw err
+                    _uiState.update {
+                        it.copy(products = emptyList(), totalProducts = 0, isLoading = false, error = err.toUserMessage())
+                    }
                 }
         }
     }
 
+    fun loadMore() {
+        val state = _uiState.value
+        if (state.isLoading || state.isLoadingMore || !state.hasNextPage) return
+        _uiState.update { it.copy(isLoadingMore = true) }
+        loadJob = viewModelScope.launch {
+            val next = state.page + 1
+            getProductsUseCase(buildQuery(page = next))
+                .onSuccess { result ->
+                    _uiState.update {
+                        it.copy(
+                            products = (it.products + result.products).distinctBy { p -> p.id },
+                            page = next,
+                            hasNextPage = result.hasNextPage,
+                            isLoadingMore = false
+                        )
+                    }
+                }
+                .onFailure { _uiState.update { it.copy(isLoadingMore = false) } }
+        }
+    }
+
+    /** Opens the catalog narrowed to one category, one brand or discounted products. */
+    fun showOnly(category: String? = null, brand: String? = null, saleOnly: Boolean = false) {
+        _uiState.update {
+            it.copy(
+                searchQuery = "",
+                filterSearchQuery = "",
+                filterSelectedCategories = setOfNotNull(category),
+                filterSelectedBrands = setOfNotNull(brand),
+                filterDiscountsOnly = saleOnly,
+                filterRecommendedOnly = false,
+                filterSelectedSkinTypes = emptySet(),
+                filterSelectedConcerns = emptySet(),
+                filterMinPrice = 0f,
+                filterMaxPrice = 5000f
+            )
+        }
+        loadProducts()
+    }
+
     /** Builds the server-side query from the current selection + filter sheet state. */
-    private fun buildQuery(): ProductQuery {
+    private fun buildQuery(page: Int): ProductQuery {
         val state = _uiState.value
 
         val categoryIds = (state.filterSelectedCategories + listOfNotNull(state.selectedCategory))
@@ -157,7 +264,7 @@ class ProductViewModel(
             (state.isSkinMatchActive && state.userBeautyProfile.isComplete())
 
         return ProductQuery(
-            page = 1,
+            page = page,
             limit = 20,
             searchQuery = search,
             categoryIds = categoryIds,
@@ -242,7 +349,7 @@ class ProductViewModel(
 
     fun updateSearchQuery(query: String) {
         _uiState.value = _uiState.value.copy(searchQuery = query)
-        loadProducts()
+        loadProducts(debounceMs = 350)
     }
 
     fun toggleSkinMatch() {
@@ -255,14 +362,14 @@ class ProductViewModel(
             _uiState.value = _uiState.value.copy(selectedProduct = null)
             return
         }
-        _uiState.value = _uiState.value.copy(isLoading = true)
+        _uiState.update { it.copy(detailError = null) }
         viewModelScope.launch {
             getProductDetailsUseCase(productId)
                 .onSuccess { details ->
-                    _uiState.value = _uiState.value.copy(selectedProduct = details, isLoading = false)
+                    _uiState.update { it.copy(selectedProduct = details) }
                 }
                 .onFailure { err ->
-                    _uiState.value = _uiState.value.copy(isLoading = false, error = err.toUserMessage())
+                    _uiState.update { it.copy(detailError = err.toUserMessage()) }
                 }
         }
     }
@@ -270,8 +377,12 @@ class ProductViewModel(
     fun toggleFavorite(product: Product) {
         viewModelScope.launch {
             val isFav = _uiState.value.favorites.any { it.id == product.id }
-            if (isFav) productRepository.removeFavorite(product.id)
-            else productRepository.addFavorite(product)
+            if (isFav) {
+                productRepository.removeFavorite(product.id)
+            } else {
+                Analytics.addToWishlist(product.toAnalyticsItem())
+                productRepository.addFavorite(product)
+            }
         }
     }
 
@@ -279,6 +390,8 @@ class ProductViewModel(
         _uiState.value.favorites.any { it.id == productId }
 
     companion object {
+        private const val SPOTLIGHT_BRAND = "Some By Mi"
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as SafsafahApplication
