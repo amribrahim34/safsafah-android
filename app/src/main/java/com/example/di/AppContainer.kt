@@ -3,6 +3,7 @@ package com.example.di
 import android.content.Context
 import com.example.core.database.AppDatabase
 import com.example.core.network.ApiClient
+import com.example.core.push.PushRegistrar
 import com.example.core.session.SessionManager
 import com.example.feature.auth.data.repository.AuthRepositoryImpl
 import com.example.feature.auth.domain.repository.AuthRepository
@@ -64,6 +65,9 @@ class AppContainer(private val context: Context) {
 
     val beautyProfileApi get() = apiClient.beautyProfileApi
     val collaboratorApi get() = apiClient.collaboratorApi
+
+    // --- Push notifications ---
+    val pushRegistrar: PushRegistrar by lazy { PushRegistrar(context, sessionManager, apiClient.deviceApi) }
 
     // --- Gift wheel ---
     val giftWheelApi get() = apiClient.giftWheelApi

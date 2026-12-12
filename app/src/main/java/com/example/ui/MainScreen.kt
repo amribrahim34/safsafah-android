@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.Analytics
 import com.example.core.AppLanguage
+import com.example.core.push.PushDestination
+import com.example.core.push.PushLinks
 import com.example.feature.auth.presentation.AuthScreen
 import com.example.feature.auth.presentation.AuthViewModel
 import com.example.feature.cart.presentation.CartDrawerContent
@@ -174,6 +176,30 @@ fun MainScreen(
     fun openDrawer(cart: Boolean) {
         drawerShowsCart = cart
         coroutineScope.launch { drawerState.open() }
+    }
+
+    // A tapped push notification: go where its link points.
+    val pushDestination by PushLinks.pending.collectAsState()
+    LaunchedEffect(pushDestination) {
+        val destination = pushDestination ?: return@LaunchedEffect
+        PushLinks.consume()
+        if (drawerState.isOpen) drawerState.close()
+        when (destination) {
+            is PushDestination.Product -> productViewModel.openFromLink(destination.selector) { id ->
+                activeProductId = id
+            }
+            PushDestination.Products -> openCatalog()
+            PushDestination.Cart -> navigate(Screen.Cart)
+            PushDestination.Quiz -> navigate(Screen.Quiz)
+            PushDestination.Account -> navigate(Screen.Account)
+            PushDestination.Favorites -> navigate(Screen.Favorites)
+            PushDestination.Home -> navigate(Screen.Home)
+            is PushDestination.External -> runCatching {
+                context.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(destination.url))
+                )
+            }
+        }
     }
 
     val cartCount = cartUiState.cartItems.sumOf { it.qty }

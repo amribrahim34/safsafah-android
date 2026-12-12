@@ -12,18 +12,26 @@ object AppLanguage {
     private const val KEY_ARABIC = "arabic"
 
     private var save: (Boolean) -> Unit = {}
+    private val listeners = mutableListOf<(String) -> Unit>()
     private var state by mutableStateOf(true)
 
     var isArabic: Boolean
         get() = state
         set(value) {
+            val changed = state != value
             state = value
             save(value)
+            if (changed) listeners.forEach { it(code) }
         }
 
     val code: String get() = if (isArabic) "ar" else "en"
 
     fun text(ar: String, en: String): String = if (isArabic) ar else en
+
+    /** Runs [listener] with the new language code whenever the shopper switches language. */
+    fun onChange(listener: (String) -> Unit) {
+        listeners += listener
+    }
 
     /** Restores the saved choice. Must run before the first composition. */
     fun init(context: Context) {

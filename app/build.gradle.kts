@@ -137,6 +137,8 @@ dependencies {
   implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
   implementation(libs.firebase.analytics)
+  // Push notifications (topics are managed by the backend; the app only registers its token).
+  implementation(libs.firebase.messaging)
   implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)

@@ -231,6 +231,23 @@ class ProductViewModel(
         loadProducts(debounceMs = 350)
     }
 
+    /**
+     * Opens a product from a notification link, which may carry its id or its slug. A slug is
+     * looked up first, because the details screen is keyed by id.
+     */
+    fun openFromLink(selector: String, onResolved: (String) -> Unit) {
+        if (selector.all { it.isDigit() }) {
+            onResolved(selector)
+            return
+        }
+        viewModelScope.launch {
+            getProductDetailsUseCase(selector).onSuccess { details ->
+                _uiState.update { it.copy(selectedProduct = details, detailError = null) }
+                onResolved(details.id)
+            }
+        }
+    }
+
     fun selectProduct(productId: String?) {
         if (productId == null) {
             _uiState.update { it.copy(selectedProduct = null) }

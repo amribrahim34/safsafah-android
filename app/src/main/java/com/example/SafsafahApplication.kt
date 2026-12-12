@@ -7,6 +7,7 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.example.core.Analytics
 import com.example.core.AppLanguage
+import com.example.core.push.PushNotifications
 import com.example.di.AppContainer
 
 class SafsafahApplication : Application(), ImageLoaderFactory {
@@ -18,6 +19,8 @@ class SafsafahApplication : Application(), ImageLoaderFactory {
         AppLanguage.init(this)
         Analytics.init(this)
         container = AppContainer(this)
+        PushNotifications.createChannel(this)
+        container.pushRegistrar.start()
     }
 
     /**

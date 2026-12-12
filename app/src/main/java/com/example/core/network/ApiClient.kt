@@ -1,6 +1,7 @@
 package com.example.core.network
 
 import com.example.BuildConfig
+import com.example.core.push.DeviceApi
 import com.example.core.session.SessionManager
 import com.example.feature.auth.data.remote.AuthApi
 import com.example.feature.beautyprofile.data.remote.BeautyProfileApi
@@ -58,4 +59,5 @@ class ApiClient(sessionManager: SessionManager) {
     val beautyProfileApi: BeautyProfileApi = retrofit.create(BeautyProfileApi::class.java)
     val giftWheelApi: GiftWheelApi = retrofit.create(GiftWheelApi::class.java)
     val collaboratorApi: CollaboratorApi = retrofit.create(CollaboratorApi::class.java)
+    val deviceApi: DeviceApi = retrofit.create(DeviceApi::class.java)
 }
