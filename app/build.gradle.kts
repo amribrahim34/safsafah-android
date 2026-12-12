@@ -36,6 +36,23 @@ android {
     buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
   }
 
+  // Only ship the app's own languages (Arabic default + English); drops the dozens of
+  // translations bundled by AndroidX/Material/Play services.
+  androidResources {
+    localeFilters += listOf("ar", "en")
+  }
+
+  packaging {
+    resources {
+      excludes += listOf(
+        "/META-INF/{AL2.0,LGPL2.1}",
+        "/META-INF/*.kotlin_module",
+        "DebugProbesKt.bin",
+        "kotlin-tooling-metadata.json"
+      )
+    }
+  }
+
   signingConfigs {
     create("release") {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
@@ -48,8 +65,11 @@ android {
 
   buildTypes {
     release {
-      isCrunchPngs = false
-      isMinifyEnabled = false
+      // R8 full-mode shrinking/optimization: removes unused code (and kotlin/compose debug paths)
+      // and makes Compose noticeably faster; shrinkResources then drops unreferenced resources.
+      isMinifyEnabled = true
+      isShrinkResources = true
+      isDebuggable = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("release")
     }
@@ -97,6 +117,8 @@ dependencies {
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
   implementation(libs.androidx.compose.ui.tooling.preview)
+  // Installs the bundled (library + app) baseline profiles on release installs (AOT-compiles hot code).
+  implementation(libs.androidx.profileinstaller)
   implementation(libs.androidx.core.ktx)
   // implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)
@@ -106,20 +128,26 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)
+  // Product videos in the details gallery (players are created lazily, one at a time).
+  implementation(libs.androidx.media3.exoplayer)
+  implementation(libs.androidx.media3.ui)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.paging.runtime)
   implementation(libs.androidx.paging.compose)
   implementation(libs.converter.moshi)
-  implementation(libs.firebase.ai)
+  // firebase-ai and firebase-appcheck-recaptcha were removed: nothing in the app uses them and
+  // together they pulled several MB (Ktor, reCAPTCHA Enterprise) into the APK.
   implementation(libs.firebase.analytics)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)
-  implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.logging.interceptor)
-  implementation(libs.moshi.kotlin)
+  // All DTOs use Moshi codegen (@JsonClass(generateAdapter = true)), so the reflective
+  // moshi-kotlin adapter (and kotlin-reflect, ~3 MB) is only needed by the contract tests.
+  testImplementation(libs.moshi.kotlin)
+  implementation(libs.moshi)
   implementation(libs.okhttp)
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)

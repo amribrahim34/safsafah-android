@@ -1,11 +1,15 @@
 package com.example
 
 import android.app.Application
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.example.core.Analytics
 import com.example.core.AppLanguage
 import com.example.di.AppContainer
 
-class SafsafahApplication : Application() {
+class SafsafahApplication : Application(), ImageLoaderFactory {
     lateinit var container: AppContainer
 
     override fun onCreate() {
@@ -15,4 +19,27 @@ class SafsafahApplication : Application() {
         Analytics.init(this)
         container = AppContainer(this)
     }
+
+    /**
+     * One shared, tuned Coil loader for every AsyncImage: decoded bitmaps are kept in memory so
+     * scrolling back never re-decodes, product photos are cached on disk, opaque images use the
+     * half-size RGB_565 format, and images fade in instead of popping.
+     */
+    override fun newImageLoader(): ImageLoader =
+        ImageLoader.Builder(this)
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.25)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("image_cache"))
+                    .maxSizeBytes(100L * 1024 * 1024)
+                    .build()
+            }
+            .allowRgb565(true)
+            .crossfade(150)
+            .respectCacheHeaders(false)
+            .build()
 }

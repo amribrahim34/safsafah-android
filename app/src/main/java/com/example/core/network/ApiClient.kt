@@ -9,7 +9,6 @@ import com.example.feature.giftwheel.GiftWheelApi
 import com.example.feature.product.data.remote.ProductApi
 import com.example.feature.product.data.remote.WishlistApi
 import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -24,9 +23,9 @@ import java.util.concurrent.TimeUnit
  */
 class ApiClient(sessionManager: SessionManager) {
 
-    private val moshi: Moshi = Moshi.Builder()
-        .addLast(KotlinJsonAdapterFactory())
-        .build()
+    // Every DTO uses Moshi codegen (@JsonClass(generateAdapter = true)), so no reflective
+    // KotlinJsonAdapterFactory: faster parsing, and no kotlin-reflect in the APK.
+    private val moshi: Moshi = Moshi.Builder().build()
 
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(AuthInterceptor(sessionManager))

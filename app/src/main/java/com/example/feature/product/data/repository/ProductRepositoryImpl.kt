@@ -13,7 +13,10 @@ import com.example.feature.product.domain.model.Product
 import com.example.feature.product.domain.model.ProductPage
 import com.example.feature.product.domain.model.ProductQuery
 import com.example.feature.product.domain.repository.ProductRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 class ProductRepositoryImpl(
@@ -39,7 +42,8 @@ class ProductRepositoryImpl(
             sale = if (query.onSale) 1 else null
         )
         ProductPage(
-            products = response.data.map { it.toDomain() },
+            // Mapping strips HTML from every description: keep it off the main thread.
+            products = withContext(Dispatchers.Default) { response.data.map { it.toDomain() } },
             currentPage = response.meta?.currentPage ?: query.page,
             hasNextPage = response.meta?.hasNextPage ?: false,
             total = response.meta?.total ?: response.data.size
@@ -47,11 +51,13 @@ class ProductRepositoryImpl(
     }.onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }
 
     override suspend fun getProductDetails(id: String): Result<Product> = runCatching {
-        productApi.getProductDetails(id).data.toDomain()
+        val dto = productApi.getProductDetails(id).data
+        withContext(Dispatchers.Default) { dto.toDomain() }
     }
 
     override suspend fun getHome(): Result<HomeContent> = runCatching {
-        productApi.getHome().data.toDomain()
+        val dto = productApi.getHome().data
+        withContext(Dispatchers.Default) { dto.toDomain() }
     }
 
     override suspend fun getFilterOptions(): Result<FilterOptions> = runCatching {
@@ -83,7 +89,9 @@ class ProductRepositoryImpl(
     // --- Favorites / wishlist ---
 
     override fun getFavorites(): Flow<List<Product>> =
-        favoriteDao.getFavorites().map { entities -> entities.map { it.toProduct() } }
+        favoriteDao.getFavorites()
+            .map { entities -> entities.map { it.toProduct() } }
+            .flowOn(Dispatchers.Default)
 
     override suspend fun addFavorite(product: Product) {
         favoriteDao.addFavorite(product.toFavoriteEntity())
