@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
+import com.example.feature.auth.presentation.AuthScreen
+import com.example.feature.auth.presentation.AuthViewModel
 import com.example.feature.beautyprofile.presentation.BeautyProfileScreen
 import com.example.feature.beautyprofile.presentation.BeautyProfileViewModel
 import com.example.feature.cart.presentation.CartDrawerContent
@@ -60,6 +62,7 @@ sealed class Screen {
     object BeautyProfile : Screen()
     object Cart : Screen()
     object Checkout : Screen()
+    object Auth : Screen()
 }
 
 // Helper to get localized string in-app dynamically
@@ -77,17 +80,34 @@ fun MainScreen(
     productViewModel: ProductViewModel = viewModel(factory = ProductViewModel.Factory),
     cartViewModel: CartViewModel = viewModel(factory = CartViewModel.Factory),
     beautyProfileViewModel: BeautyProfileViewModel = viewModel(factory = BeautyProfileViewModel.Factory),
+    authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var isArabic by remember { mutableStateOf(true) } // Default to Arabic
-    var isLoggedIn by remember { mutableStateOf(false) } // Default to Guest
 
     val productUiState by productViewModel.uiState.collectAsState()
     val cartUiState by cartViewModel.uiState.collectAsState()
+    val authState by authViewModel.authState.collectAsState()
+    val authUiState by authViewModel.uiState.collectAsState()
+    val isLoggedIn = authState.isLoggedIn
 
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
     var activeProductId by remember { mutableStateOf<String?>(null) }
+
+    // When authentication succeeds, leave the auth screen and return to Home.
+    LaunchedEffect(authUiState.justAuthenticated) {
+        if (authUiState.justAuthenticated) {
+            authViewModel.consumeAuthenticatedEvent()
+            currentScreen = Screen.Home
+        }
+    }
+    // If the user logs out while on a logged-in-only tab, fall back to Home.
+    LaunchedEffect(isLoggedIn) {
+        if (!isLoggedIn && (currentScreen is Screen.Cart || currentScreen is Screen.BeautyProfile)) {
+            currentScreen = Screen.Home
+        }
+    }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
@@ -124,7 +144,7 @@ fun MainScreen(
         ) {
             Scaffold(
                 topBar = {
-                    if (activeProductId == null && currentScreen != Screen.Checkout) {
+                    if (activeProductId == null && currentScreen != Screen.Checkout && currentScreen != Screen.Auth) {
                         TopAppBar(
                             title = {
                                 Text(
@@ -135,20 +155,23 @@ fun MainScreen(
                                 )
                             },
                             actions = {
-                                // User login mode toggle button (Guest vs Logged-In)
+                                // Sign in (guest) / Logout (authenticated) action
                                 TextButton(
                                     onClick = {
-                                        isLoggedIn = !isLoggedIn
-                                        // Reset current screen to Home when switching modes
-                                        currentScreen = Screen.Home
+                                        if (isLoggedIn) {
+                                            authViewModel.logout()
+                                            currentScreen = Screen.Home
+                                        } else {
+                                            currentScreen = Screen.Auth
+                                        }
                                     },
                                     modifier = Modifier.testTag("login_mode_btn")
                                 ) {
                                     Text(
                                         text = if (isLoggedIn) {
-                                            if (isArabic) "مسجل" else "Logged In"
+                                            if (isArabic) "خروج" else "Logout"
                                         } else {
-                                            if (isArabic) "زائر" else "Guest"
+                                            if (isArabic) "دخول" else "Sign in"
                                         },
                                         fontWeight = FontWeight.Bold,
                                         color = Accent
@@ -216,7 +239,7 @@ fun MainScreen(
                     }
                 },
                 bottomBar = {
-                    if (activeProductId == null && currentScreen != Screen.Checkout) {
+                    if (activeProductId == null && currentScreen != Screen.Checkout && currentScreen != Screen.Auth) {
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
                             tonalElevation = 8.dp
@@ -388,6 +411,17 @@ fun MainScreen(
                                 )
                             }
                         }
+                    } else if (currentScreen == Screen.Auth) {
+                        AuthScreen(
+                            uiState = authUiState,
+                            isArabic = isArabic,
+                            onLogin = { id, pw -> authViewModel.login(id, pw) },
+                            onRegister = { name, email, phone, pw ->
+                                authViewModel.register(name, email, phone, pw)
+                            },
+                            onSwitchMode = { authViewModel.switchMode(it) },
+                            onContinueAsGuest = { currentScreen = Screen.Home }
+                        )
                     } else if (currentScreen == Screen.Checkout) {
                         CheckoutScreen(
                             uiState = cartUiState,
@@ -396,7 +430,9 @@ fun MainScreen(
                                 cartViewModel.resetCheckout()
                                 currentScreen = Screen.Products
                             },
-                            onPlaceOrder = { cartViewModel.checkout() }
+                            onPlaceOrder = { name, address, phone ->
+                                cartViewModel.checkout(name, address, phone)
+                            }
                         )
                     } else {
                         // Regular Screens based on selected tab

@@ -6,12 +6,16 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.SafsafahApplication
+import com.example.core.network.toUserMessage
+import com.example.core.session.SessionManager
 import com.example.feature.cart.domain.model.CartItem
+import com.example.feature.cart.domain.model.CheckoutInfo
 import com.example.feature.cart.domain.usecase.GetCartUseCase
 import com.example.feature.cart.domain.usecase.AddToCartUseCase
 import com.example.feature.cart.domain.usecase.UpdateCartQtyUseCase
 import com.example.feature.cart.domain.usecase.RemoveFromCartUseCase
 import com.example.feature.cart.domain.usecase.ClearCartUseCase
+import com.example.feature.cart.domain.usecase.PlaceOrderUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,7 +28,9 @@ data class CartUiState(
     val deliveryFee: Double = 50.0,
     val total: Double = 0.0,
     val isFreeDelivery: Boolean = false,
-    val checkoutSuccess: Boolean = false
+    val isPlacingOrder: Boolean = false,
+    val checkoutSuccess: Boolean = false,
+    val checkoutError: String? = null
 )
 
 class CartViewModel(
@@ -32,7 +38,9 @@ class CartViewModel(
     private val addToCartUseCase: AddToCartUseCase,
     private val updateCartQtyUseCase: UpdateCartQtyUseCase,
     private val removeFromCartUseCase: RemoveFromCartUseCase,
-    private val clearCartUseCase: ClearCartUseCase
+    private val clearCartUseCase: ClearCartUseCase,
+    private val placeOrderUseCase: PlaceOrderUseCase,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CartUiState())
@@ -93,16 +101,32 @@ class CartViewModel(
         }
     }
 
-    fun checkout() {
+    fun checkout(name: String, address: String, phone: String, notes: String? = null) {
+        val items = _uiState.value.cartItems
+        if (items.isEmpty()) return
+
+        val customerName = name.ifBlank { sessionManager.authState.value.user?.name.orEmpty() }
+            .ifBlank { "Guest" }
+
+        _uiState.value = _uiState.value.copy(isPlacingOrder = true, checkoutError = null)
         viewModelScope.launch {
-            // Cash on Delivery simulation
-            clearCartUseCase()
-            _uiState.value = _uiState.value.copy(checkoutSuccess = true)
+            placeOrderUseCase(
+                CheckoutInfo(name = customerName, mobile = phone, address = address, notes = notes),
+                items
+            ).onSuccess {
+                clearCartUseCase()
+                _uiState.value = _uiState.value.copy(isPlacingOrder = false, checkoutSuccess = true)
+            }.onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    isPlacingOrder = false,
+                    checkoutError = err.toUserMessage("Could not place your order. Please try again.")
+                )
+            }
         }
     }
 
     fun resetCheckout() {
-        _uiState.value = _uiState.value.copy(checkoutSuccess = false)
+        _uiState.value = _uiState.value.copy(checkoutSuccess = false, checkoutError = null)
     }
 
     companion object {
@@ -114,7 +138,9 @@ class CartViewModel(
                     addToCartUseCase = application.container.addToCartUseCase,
                     updateCartQtyUseCase = application.container.updateCartQtyUseCase,
                     removeFromCartUseCase = application.container.removeFromCartUseCase,
-                    clearCartUseCase = application.container.clearCartUseCase
+                    clearCartUseCase = application.container.clearCartUseCase,
+                    placeOrderUseCase = application.container.placeOrderUseCase,
+                    sessionManager = application.container.sessionManager
                 )
             }
         }

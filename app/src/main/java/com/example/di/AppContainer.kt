@@ -3,36 +3,54 @@ package com.example.di
 import android.content.Context
 import com.example.core.database.AppDatabase
 import com.example.core.network.ApiClient
+import com.example.core.session.SessionManager
+import com.example.feature.auth.data.repository.AuthRepositoryImpl
+import com.example.feature.auth.domain.repository.AuthRepository
+import com.example.feature.auth.domain.usecase.LoginUseCase
+import com.example.feature.auth.domain.usecase.LogoutUseCase
+import com.example.feature.auth.domain.usecase.RegisterUseCase
 import com.example.feature.beautyprofile.data.repository.BeautyProfileRepositoryImpl
 import com.example.feature.beautyprofile.domain.repository.BeautyProfileRepository
 import com.example.feature.beautyprofile.domain.usecase.GetBeautyProfileUseCase
 import com.example.feature.beautyprofile.domain.usecase.SaveBeautyProfileUseCase
+import com.example.feature.beautyprofile.domain.usecase.SyncBeautyProfileUseCase
 import com.example.feature.cart.data.repository.CartRepositoryImpl
+import com.example.feature.cart.data.repository.OrderRepositoryImpl
 import com.example.feature.cart.domain.repository.CartRepository
-import com.example.feature.cart.domain.usecase.GetCartUseCase
+import com.example.feature.cart.domain.repository.OrderRepository
 import com.example.feature.cart.domain.usecase.AddToCartUseCase
-import com.example.feature.cart.domain.usecase.UpdateCartQtyUseCase
-import com.example.feature.cart.domain.usecase.RemoveFromCartUseCase
 import com.example.feature.cart.domain.usecase.ClearCartUseCase
+import com.example.feature.cart.domain.usecase.GetCartUseCase
+import com.example.feature.cart.domain.usecase.GetOrdersUseCase
+import com.example.feature.cart.domain.usecase.PlaceOrderUseCase
+import com.example.feature.cart.domain.usecase.RemoveFromCartUseCase
+import com.example.feature.cart.domain.usecase.UpdateCartQtyUseCase
 import com.example.feature.product.data.repository.ProductRepositoryImpl
 import com.example.feature.product.domain.repository.ProductRepository
-import com.example.feature.product.domain.usecase.GetProductsUseCase
 import com.example.feature.product.domain.usecase.GetProductDetailsUseCase
+import com.example.feature.product.domain.usecase.GetProductsUseCase
 
+/**
+ * Manual dependency-injection container. Owns the singletons (database, session,
+ * network) and wires repositories and use cases together.
+ */
 class AppContainer(private val context: Context) {
 
-    // Database & API dependencies
-    private val database: AppDatabase by lazy {
-        AppDatabase.getDatabase(context)
-    }
+    // --- Core singletons ---
+    private val database: AppDatabase by lazy { AppDatabase.getDatabase(context) }
 
-    private val productApi by lazy {
-        ApiClient.productApi
-    }
+    val sessionManager: SessionManager by lazy { SessionManager(context) }
 
-    // Repositories
+    private val apiClient: ApiClient by lazy { ApiClient(sessionManager) }
+
+    // --- Repositories ---
     val productRepository: ProductRepository by lazy {
-        ProductRepositoryImpl(productApi, database.favoriteDao())
+        ProductRepositoryImpl(
+            productApi = apiClient.productApi,
+            wishlistApi = apiClient.wishlistApi,
+            favoriteDao = database.favoriteDao(),
+            sessionManager = sessionManager
+        )
     }
 
     val cartRepository: CartRepository by lazy {
@@ -40,45 +58,43 @@ class AppContainer(private val context: Context) {
     }
 
     val beautyProfileRepository: BeautyProfileRepository by lazy {
-        BeautyProfileRepositoryImpl(database.beautyProfileDao())
+        BeautyProfileRepositoryImpl(
+            beautyProfileDao = database.beautyProfileDao(),
+            beautyProfileApi = apiClient.beautyProfileApi,
+            sessionManager = sessionManager
+        )
     }
 
-    // Product Use Cases
-    val getProductsUseCase: GetProductsUseCase by lazy {
-        GetProductsUseCase(productRepository)
+    val authRepository: AuthRepository by lazy {
+        AuthRepositoryImpl(apiClient.authApi, sessionManager)
     }
 
-    val getProductDetailsUseCase: GetProductDetailsUseCase by lazy {
-        GetProductDetailsUseCase(productRepository)
+    val orderRepository: OrderRepository by lazy {
+        OrderRepositoryImpl(apiClient.orderApi, sessionManager)
     }
 
-    // Cart Use Cases
-    val getCartUseCase: GetCartUseCase by lazy {
-        GetCartUseCase(cartRepository)
-    }
+    // --- Product use cases ---
+    val getProductsUseCase: GetProductsUseCase by lazy { GetProductsUseCase(productRepository) }
+    val getProductDetailsUseCase: GetProductDetailsUseCase by lazy { GetProductDetailsUseCase(productRepository) }
 
-    val addToCartUseCase: AddToCartUseCase by lazy {
-        AddToCartUseCase(cartRepository)
-    }
+    // --- Cart use cases ---
+    val getCartUseCase: GetCartUseCase by lazy { GetCartUseCase(cartRepository) }
+    val addToCartUseCase: AddToCartUseCase by lazy { AddToCartUseCase(cartRepository) }
+    val updateCartQtyUseCase: UpdateCartQtyUseCase by lazy { UpdateCartQtyUseCase(cartRepository) }
+    val removeFromCartUseCase: RemoveFromCartUseCase by lazy { RemoveFromCartUseCase(cartRepository) }
+    val clearCartUseCase: ClearCartUseCase by lazy { ClearCartUseCase(cartRepository) }
 
-    val updateCartQtyUseCase: UpdateCartQtyUseCase by lazy {
-        UpdateCartQtyUseCase(cartRepository)
-    }
+    // --- Order use cases ---
+    val placeOrderUseCase: PlaceOrderUseCase by lazy { PlaceOrderUseCase(orderRepository) }
+    val getOrdersUseCase: GetOrdersUseCase by lazy { GetOrdersUseCase(orderRepository) }
 
-    val removeFromCartUseCase: RemoveFromCartUseCase by lazy {
-        RemoveFromCartUseCase(cartRepository)
-    }
+    // --- Beauty profile use cases ---
+    val getBeautyProfileUseCase: GetBeautyProfileUseCase by lazy { GetBeautyProfileUseCase(beautyProfileRepository) }
+    val saveBeautyProfileUseCase: SaveBeautyProfileUseCase by lazy { SaveBeautyProfileUseCase(beautyProfileRepository) }
+    val syncBeautyProfileUseCase: SyncBeautyProfileUseCase by lazy { SyncBeautyProfileUseCase(beautyProfileRepository) }
 
-    val clearCartUseCase: ClearCartUseCase by lazy {
-        ClearCartUseCase(cartRepository)
-    }
-
-    // Beauty Profile Use Cases
-    val getBeautyProfileUseCase: GetBeautyProfileUseCase by lazy {
-        GetBeautyProfileUseCase(beautyProfileRepository)
-    }
-
-    val saveBeautyProfileUseCase: SaveBeautyProfileUseCase by lazy {
-        SaveBeautyProfileUseCase(beautyProfileRepository)
-    }
+    // --- Auth use cases ---
+    val loginUseCase: LoginUseCase by lazy { LoginUseCase(authRepository) }
+    val registerUseCase: RegisterUseCase by lazy { RegisterUseCase(authRepository) }
+    val logoutUseCase: LogoutUseCase by lazy { LogoutUseCase(authRepository) }
 }

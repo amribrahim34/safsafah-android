@@ -1,0 +1,62 @@
+package com.example.feature.cart.data.repository
+
+import com.example.core.session.SessionManager
+import com.example.feature.cart.data.remote.AddCartItemDto
+import com.example.feature.cart.data.remote.GuestOrderRequestDto
+import com.example.feature.cart.data.remote.OrderApi
+import com.example.feature.cart.data.remote.OrderItemRequestDto
+import com.example.feature.cart.data.remote.StoreOrderRequestDto
+import com.example.feature.cart.domain.model.CartItem
+import com.example.feature.cart.domain.model.CheckoutInfo
+import com.example.feature.cart.domain.model.Order
+import com.example.feature.cart.domain.repository.OrderRepository
+
+class OrderRepositoryImpl(
+    private val orderApi: OrderApi,
+    private val sessionManager: SessionManager
+) : OrderRepository {
+
+    override suspend fun placeOrder(info: CheckoutInfo, items: List<CartItem>): Result<Order> =
+        runCatching {
+            val lines = items.mapNotNull { item ->
+                item.productId.toIntOrNull()?.let { id -> id to item.qty }
+            }
+            require(lines.isNotEmpty()) { "Your cart is empty." }
+
+            if (sessionManager.isLoggedIn) {
+                // Mirror the local cart to the server, then create the order from it.
+                lines.forEach { (productId, qty) ->
+                    orderApi.addCartItem(AddCartItemDto(productId = productId, quantity = qty))
+                }
+                orderApi.placeOrder(
+                    StoreOrderRequestDto(
+                        customerName = info.name,
+                        customerMobile = info.mobile,
+                        customerAddress = info.address,
+                        deliveryNotes = info.notes,
+                        paymentType = info.paymentType
+                    )
+                ).data.toDomain()
+            } else {
+                val response = orderApi.placeGuestOrder(
+                    GuestOrderRequestDto(
+                        customerName = info.name,
+                        customerMobile = info.mobile,
+                        customerAddress = info.address,
+                        deliveryNotes = info.notes,
+                        paymentType = info.paymentType,
+                        items = lines.map { (productId, qty) ->
+                            OrderItemRequestDto(productId = productId, quantity = qty)
+                        }
+                    )
+                )
+                response.order?.toDomain()
+                    ?: throw IllegalStateException("Order could not be created.")
+            }
+        }
+
+    override suspend fun getOrders(): Result<List<Order>> = runCatching {
+        if (!sessionManager.isLoggedIn) return@runCatching emptyList()
+        orderApi.getOrders().data.map { it.toDomain() }
+    }
+}

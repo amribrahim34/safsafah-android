@@ -1,28 +1,34 @@
 package com.example.feature.product.domain.repository
 
+import com.example.feature.product.domain.model.AppSettings
+import com.example.feature.product.domain.model.FilterOptions
+import com.example.feature.product.domain.model.HomeContent
 import com.example.feature.product.domain.model.Product
-import com.example.feature.product.domain.model.Brand
-import com.example.feature.product.domain.model.Category
+import com.example.feature.product.domain.model.ProductPage
+import com.example.feature.product.domain.model.ProductQuery
 import kotlinx.coroutines.flow.Flow
 
 interface ProductRepository {
-    suspend fun getProducts(
-        page: Int,
-        limit: Int,
-        category: String? = null,
-        brand: String? = null,
-        search: String? = null
-    ): Result<List<Product>>
+
+    suspend fun getProducts(query: ProductQuery): Result<ProductPage>
 
     suspend fun getProductDetails(id: String): Result<Product>
 
-    suspend fun getBrands(): Result<List<Brand>>
+    suspend fun getHome(): Result<HomeContent>
 
-    suspend fun getCategories(): Result<List<Category>>
+    suspend fun getFilterOptions(): Result<FilterOptions>
 
-    // Favorites support
+    suspend fun getSettings(): Result<AppSettings>
+
+    // --- Favorites / wishlist (Room-backed, synced with the server when logged in) ---
     fun getFavorites(): Flow<List<Product>>
     suspend fun addFavorite(product: Product)
     suspend fun removeFavorite(productId: String)
     fun isFavorite(productId: String): Flow<Boolean>
+
+    /** Pulls the server wishlist into the local cache (no-op when signed out). */
+    suspend fun syncWishlist()
+
+    /** Clears the local favorites cache (used on logout). */
+    suspend fun clearFavorites()
 }

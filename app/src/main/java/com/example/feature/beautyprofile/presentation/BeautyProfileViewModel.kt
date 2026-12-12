@@ -9,6 +9,7 @@ import com.example.SafsafahApplication
 import com.example.feature.beautyprofile.domain.model.BeautyProfile
 import com.example.feature.beautyprofile.domain.usecase.GetBeautyProfileUseCase
 import com.example.feature.beautyprofile.domain.usecase.SaveBeautyProfileUseCase
+import com.example.feature.beautyprofile.domain.usecase.SyncBeautyProfileUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,13 +23,16 @@ data class BeautyProfileUiState(
 
 class BeautyProfileViewModel(
     private val getBeautyProfileUseCase: GetBeautyProfileUseCase,
-    private val saveBeautyProfileUseCase: SaveBeautyProfileUseCase
+    private val saveBeautyProfileUseCase: SaveBeautyProfileUseCase,
+    private val syncBeautyProfileUseCase: SyncBeautyProfileUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BeautyProfileUiState())
     val uiState: StateFlow<BeautyProfileUiState> = _uiState.asStateFlow()
 
     init {
+        // Pull any server-side profile into the local cache before observing it.
+        viewModelScope.launch { syncBeautyProfileUseCase() }
         viewModelScope.launch {
             getBeautyProfileUseCase().collectLatest { profile ->
                 _uiState.value = _uiState.value.copy(profile = profile)
@@ -89,7 +93,8 @@ class BeautyProfileViewModel(
                 val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as SafsafahApplication
                 BeautyProfileViewModel(
                     getBeautyProfileUseCase = application.container.getBeautyProfileUseCase,
-                    saveBeautyProfileUseCase = application.container.saveBeautyProfileUseCase
+                    saveBeautyProfileUseCase = application.container.saveBeautyProfileUseCase,
+                    syncBeautyProfileUseCase = application.container.syncBeautyProfileUseCase
                 )
             }
         }

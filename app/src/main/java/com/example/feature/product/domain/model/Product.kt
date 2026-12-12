@@ -21,7 +21,14 @@ data class Product(
     val imageUrl: String,
     val descriptionAr: String,
     val descriptionEn: String,
-    val ingredients: List<String> = emptyList()
+    val ingredients: List<String> = emptyList(),
+    // --- Backend-backed catalog fields ---
+    val brandId: Int? = null,
+    val categoryIds: List<Int> = emptyList(),
+    val originalPrice: Double = price,
+    val discountPercentage: Int? = null,
+    val isRecommended: Boolean = false,
+    val isInWishlist: Boolean = false
 ) {
     fun name(isArabic: Boolean): String = if (isArabic) nameAr else nameEn
     fun brand(isArabic: Boolean): String = if (isArabic) brandAr else brandEn
@@ -29,10 +36,14 @@ data class Product(
     fun skinType(isArabic: Boolean): String = if (isArabic) skinTypeAr else skinTypeEn
     fun skinConcern(isArabic: Boolean): String = if (isArabic) skinConcernAr else skinConcernEn
     fun description(isArabic: Boolean): String = if (isArabic) descriptionAr else descriptionEn
+
+    /** True when the effective price is below the original (a discount is active). */
+    val hasDiscount: Boolean get() = originalPrice > price
 }
 
 @Serializable
 data class Brand(
+    val id: Int = 0,
     val nameAr: String,
     val nameEn: String,
     val logoUrl: String
@@ -42,9 +53,23 @@ data class Brand(
 
 @Serializable
 data class Category(
+    val id: Int = 0,
     val nameAr: String,
     val nameEn: String,
     val imageUrl: String
+) {
+    fun name(isArabic: Boolean): String = if (isArabic) nameAr else nameEn
+}
+
+/**
+ * Generic id + bilingual-name option used by the filter sheet and beauty profile
+ * (skin types, skin concerns, active ingredients).
+ */
+@Serializable
+data class FilterOption(
+    val id: Int,
+    val nameAr: String,
+    val nameEn: String
 ) {
     fun name(isArabic: Boolean): String = if (isArabic) nameAr else nameEn
 }

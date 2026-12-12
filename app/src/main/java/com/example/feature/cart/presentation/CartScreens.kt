@@ -391,11 +391,13 @@ fun CheckoutScreen(
     uiState: CartUiState,
     isArabic: Boolean,
     onBack: () -> Unit,
-    onPlaceOrder: () -> Unit,
+    onPlaceOrder: (name: String, address: String, phone: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var name by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var nameError by remember { mutableStateOf(false) }
     var addressError by remember { mutableStateOf(false) }
     var phoneError by remember { mutableStateOf(false) }
 
@@ -584,6 +586,25 @@ fun CheckoutScreen(
                             )
 
                             OutlinedTextField(
+                                value = name,
+                                onValueChange = {
+                                    name = it
+                                    nameError = it.isBlank()
+                                },
+                                label = { Text(if (isArabic) "الاسم بالكامل" else "Full name") },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("name_input"),
+                                isError = nameError,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Primary,
+                                    unfocusedBorderColor = Color.Gray,
+                                    focusedLabelColor = Primary
+                                )
+                            )
+
+                            OutlinedTextField(
                                 value = address,
                                 onValueChange = {
                                     address = it
@@ -623,16 +644,31 @@ fun CheckoutScreen(
                     }
                 }
 
+                if (uiState.checkoutError != null) {
+                    Text(
+                        text = uiState.checkoutError,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
+                    )
+                }
+
                 Button(
                     onClick = {
+                        val isNameEmpty = name.isBlank()
                         val isAddrEmpty = address.isEmpty()
                         val isPhoneInvalid = phone.length < 11
+                        nameError = isNameEmpty
                         addressError = isAddrEmpty
                         phoneError = isPhoneInvalid
-                        if (!isAddrEmpty && !isPhoneInvalid) {
-                            onPlaceOrder()
+                        if (!isNameEmpty && !isAddrEmpty && !isPhoneInvalid) {
+                            onPlaceOrder(name, address, phone)
                         }
                     },
+                    enabled = !uiState.isPlacingOrder,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
@@ -640,11 +676,19 @@ fun CheckoutScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = Primary),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.place_order),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
+                    if (uiState.isPlacingOrder) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.place_order),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                    }
                 }
             }
         }

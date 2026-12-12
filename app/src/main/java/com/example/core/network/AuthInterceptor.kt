@@ -1,18 +1,24 @@
 package com.example.core.network
 
+import com.example.core.session.SessionManager
 import okhttp3.Interceptor
 import okhttp3.Response
 
-class AuthInterceptor : Interceptor {
+/**
+ * Adds the standard JSON headers and, when a session is active, the Sanctum
+ * bearer token to every outgoing request.
+ */
+class AuthInterceptor(
+    private val sessionManager: SessionManager
+) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
-        val originalRequest = chain.request()
-        
-        // Add Authorization header if a token is present (e.g. for user accounts in the future)
-        // For guest checkout, we can just proceed.
-        val builder = originalRequest.newBuilder()
+        val builder = chain.request().newBuilder()
             .header("Accept", "application/json")
-            .header("Content-Type", "application/json")
-        
+
+        sessionManager.token?.let { token ->
+            builder.header("Authorization", "Bearer $token")
+        }
+
         return chain.proceed(builder.build())
     }
 }

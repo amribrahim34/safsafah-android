@@ -1,6 +1,12 @@
 package com.example.core.network
 
+import com.example.BuildConfig
+import com.example.core.session.SessionManager
+import com.example.feature.auth.data.remote.AuthApi
+import com.example.feature.beautyprofile.data.remote.BeautyProfileApi
+import com.example.feature.cart.data.remote.OrderApi
 import com.example.feature.product.data.remote.ProductApi
+import com.example.feature.product.data.remote.WishlistApi
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import okhttp3.OkHttpClient
@@ -9,36 +15,43 @@ import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.util.concurrent.TimeUnit
 
-object ApiClient {
-    private const val DEFAULT_BASE_URL = "https://safsafah.com/api/"
+/**
+ * Builds the Retrofit stack and exposes the typed API interfaces.
+ *
+ * Constructed once in [com.example.di.AppContainer]; depends on [SessionManager]
+ * so requests carry the bearer token while a session is active.
+ */
+class ApiClient(sessionManager: SessionManager) {
 
     private val moshi: Moshi = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())
         .build()
 
-    private val okHttpClient: OkHttpClient by lazy {
-        val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
-        }
+    private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(AuthInterceptor(sessionManager))
+        .addInterceptor(
+            HttpLoggingInterceptor().apply {
+                level = if (BuildConfig.DEBUG) {
+                    HttpLoggingInterceptor.Level.BODY
+                } else {
+                    HttpLoggingInterceptor.Level.NONE
+                }
+            }
+        )
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
 
-        OkHttpClient.Builder()
-            .addInterceptor(AuthInterceptor())
-            .addInterceptor(logging)
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .build()
-    }
+    private val retrofit: Retrofit = Retrofit.Builder()
+        .baseUrl(BuildConfig.API_BASE_URL)
+        .client(okHttpClient)
+        .addConverterFactory(MoshiConverterFactory.create(moshi))
+        .build()
 
-    private val retrofit: Retrofit by lazy {
-        Retrofit.Builder()
-            .baseUrl(DEFAULT_BASE_URL)
-            .client(okHttpClient)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
-            .build()
-    }
-
-    val productApi: ProductApi by lazy {
-        retrofit.create(ProductApi::class.java)
-    }
+    val productApi: ProductApi = retrofit.create(ProductApi::class.java)
+    val authApi: AuthApi = retrofit.create(AuthApi::class.java)
+    val wishlistApi: WishlistApi = retrofit.create(WishlistApi::class.java)
+    val orderApi: OrderApi = retrofit.create(OrderApi::class.java)
+    val beautyProfileApi: BeautyProfileApi = retrofit.create(BeautyProfileApi::class.java)
 }

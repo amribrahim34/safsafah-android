@@ -22,6 +22,13 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // Base URL of the Safsafah Laravel backend (mobile "app" API namespace).
+    // 10.0.2.2 is the host loopback as seen from the Android emulator. Override
+    // per build/flavor or via the API_BASE_URL gradle property when needed.
+    val apiBaseUrl = (project.findProperty("API_BASE_URL") as String?)
+      ?: "http://10.0.2.2:8000/api/app/"
+    buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
   }
 
   signingConfigs {
