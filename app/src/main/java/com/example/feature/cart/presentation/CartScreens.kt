@@ -394,7 +394,8 @@ fun CheckoutScreen(
     initialCode: String,
     onApplyPromo: (String) -> Unit,
     onDone: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSignIn: () -> Unit = {}
 ) {
     var name by remember { mutableStateOf(initialName) }
     var address by remember { mutableStateOf("") }
@@ -421,6 +422,68 @@ fun CheckoutScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
+        },
+        // The order button lives in the bottom bar (not inside the scrolling form), so it can never
+        // cover the last input; it rides above the keyboard and the navigation bar.
+        bottomBar = {
+            if (!uiState.checkoutSuccess) {
+                Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.background) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        if (uiState.checkoutError != null) {
+                            Text(
+                                text = uiState.checkoutError,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp)
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                val isNameEmpty = name.isBlank()
+                                val isAddrEmpty = address.isEmpty()
+                                val isPhoneInvalid = !phone.trim().matches(EGYPT_MOBILE)
+                                nameError = isNameEmpty
+                                addressError = isAddrEmpty
+                                phoneError = isPhoneInvalid
+                                if (!isNameEmpty && !isAddrEmpty && !isPhoneInvalid) {
+                                    onPlaceOrder(name.trim(), address.trim(), phone.trim(), notes.trim().ifBlank { null })
+                                }
+                            },
+                            enabled = !uiState.isPlacingOrder,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("submit_checkout"),
+                            colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            if (uiState.isPlacingOrder) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.place_order),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         },
         modifier = modifier.testTag("checkout_screen")
     ) { paddingValues ->
@@ -487,11 +550,11 @@ fun CheckoutScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
                     .background(MaterialTheme.colorScheme.background)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 16.dp)
             ) {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     item {
@@ -570,38 +633,15 @@ fun CheckoutScreen(
                     }
 
                     item {
-                        if (isLoggedIn) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = code,
-                                    onValueChange = { code = it },
-                                    label = { Text(if (isArabic) "كود الخصم" else "Promo code") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f).testTag("promo_input")
-                                )
-                                Button(
-                                    onClick = { onApplyPromo(code) },
-                                    enabled = code.isNotBlank() && !uiState.isApplyingPromo,
-                                    colors = ButtonDefaults.buttonColors(containerColor = Accent),
-                                    modifier = Modifier.testTag("promo_apply")
-                                ) {
-                                    Text(if (isArabic) "تطبيق" else "Apply")
-                                }
-                            }
-                            uiState.promoError?.let {
-                                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            }
-                        } else {
-                            Text(
-                                if (isArabic) "عندك كود خصم؟ سجّلي الدخول علشان تستخدميه."
-                                else "Have a promo code? Sign in to use it.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                        }
+                        PromoCodeCard(
+                            code = code,
+                            onCodeChange = { code = it.uppercase() },
+                            isArabic = isArabic,
+                            isLoggedIn = isLoggedIn,
+                            uiState = uiState,
+                            onApply = { onApplyPromo(code) },
+                            onSignIn = onSignIn
+                        )
                     }
 
                     item {
@@ -716,53 +756,124 @@ fun CheckoutScreen(
                     }
                 }
 
-                if (uiState.checkoutError != null) {
-                    Text(
-                        text = uiState.checkoutError,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp)
-                    )
-                }
-
-                Button(
-                    onClick = {
-                        val isNameEmpty = name.isBlank()
-                        val isAddrEmpty = address.isEmpty()
-                        val isPhoneInvalid = !phone.trim().matches(EGYPT_MOBILE)
-                        nameError = isNameEmpty
-                        addressError = isAddrEmpty
-                        phoneError = isPhoneInvalid
-                        if (!isNameEmpty && !isAddrEmpty && !isPhoneInvalid) {
-                            onPlaceOrder(name.trim(), address.trim(), phone.trim(), notes.trim().ifBlank { null })
-                        }
-                    },
-                    enabled = !uiState.isPlacingOrder,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("submit_checkout"),
-                    colors = ButtonDefaults.buttonColors(containerColor = Primary),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    if (uiState.isPlacingOrder) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(R.string.place_order),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                    }
-                }
             }
         }
     }
+}
+
+/**
+ * Promo code field + Apply button with loading, error and success states. Signed-in shoppers get
+ * the server quote (POST cart/promo-code, same as the website). Guests can type a code too: it is
+ * saved and applied right after they sign in, because the endpoint needs an account.
+ */
+@Composable
+private fun PromoCodeCard(
+    code: String,
+    onCodeChange: (String) -> Unit,
+    isArabic: Boolean,
+    isLoggedIn: Boolean,
+    uiState: CartUiState,
+    onApply: () -> Unit,
+    onSignIn: () -> Unit
+) {
+    val promo = uiState.promo
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = if (isArabic) "كود الخصم" else "Promo code",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Primary
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = onCodeChange,
+                    placeholder = { Text(if (isArabic) "أدخلي الكود" else "Enter code") },
+                    singleLine = true,
+                    isError = uiState.promoError != null,
+                    enabled = !uiState.isApplyingPromo,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Done
+                    ),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onApply() }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Primary,
+                        unfocusedBorderColor = Color.Gray,
+                        focusedLabelColor = Primary
+                    ),
+                    modifier = Modifier.weight(1f).testTag("promo_input")
+                )
+                Button(
+                    onClick = onApply,
+                    enabled = code.isNotBlank() && !uiState.isApplyingPromo,
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.height(56.dp).testTag("promo_apply")
+                ) {
+                    if (uiState.isApplyingPromo) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    } else {
+                        Text(if (isArabic) "تطبيق" else "Apply", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            when {
+                uiState.promoError != null -> PromoStatus(uiState.promoError, Color(0xFFB3261E), Color(0xFFFDECEA))
+                promo != null -> PromoStatus(
+                    text = if (isArabic) {
+                        "تم تطبيق الكود ${promo.code} · وفّرتِ ${promo.discount.toInt()} ج.م"
+                    } else {
+                        "Code ${promo.code} applied · You save EGP ${promo.discount.toInt()}"
+                    },
+                    color = Color(0xFF1B6B47),
+                    background = Color(0xFFE7F6EE)
+                )
+                !isLoggedIn && uiState.promoNeedsLogin -> Column {
+                    PromoStatus(
+                        text = if (isArabic) {
+                            "أكواد الخصم للحسابات المسجلة. سجّلي الدخول وهنطبّق الكود $code تلقائياً."
+                        } else {
+                            "Promo codes need an account. Sign in and we'll apply ${code.ifBlank { "your code" }} automatically."
+                        },
+                        color = Color(0xFF7A5200),
+                        background = Color(0xFFFFF4DE)
+                    )
+                    TextButton(onClick = onSignIn, modifier = Modifier.testTag("promo_sign_in")) {
+                        Text(if (isArabic) "تسجيل الدخول" else "Sign in", color = Primary, fontWeight = FontWeight.Bold)
+                    }
+                }
+                !isLoggedIn -> Text(
+                    text = if (isArabic) "تحتاجين حساب لاستخدام كود الخصم." else "You need an account to use a promo code.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PromoStatus(text: String, color: Color, background: Color) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = FontWeight.Medium,
+        color = color,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(background)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    )
 }

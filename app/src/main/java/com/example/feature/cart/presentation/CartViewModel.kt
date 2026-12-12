@@ -21,6 +21,12 @@ import com.example.feature.cart.domain.usecase.UpdateCartQtyUseCase
 import com.example.feature.cart.domain.usecase.RemoveFromCartUseCase
 import com.example.feature.cart.domain.usecase.ClearCartUseCase
 import com.example.feature.cart.domain.usecase.PlaceOrderUseCase
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,8 +45,20 @@ data class CartUiState(
     val promo: PromoQuote? = null,
     val isApplyingPromo: Boolean = false,
     val promoError: String? = null,
-    val placedOrder: Order? = null
+    val placedOrder: Order? = null,
+    /** productId -> quantity in the cart, so product cards/buttons can show their cart state. */
+    val quantities: Map<String, Int> = emptyMap(),
+    /** Products whose add-to-cart request is still running (buttons show a spinner). */
+    val addingIds: Set<String> = emptySet(),
+    /** A guest tried a promo code: it is saved and applied automatically after sign-in. */
+    val promoNeedsLogin: Boolean = false
 )
+
+/** One-off results of cart actions, shown as a toast by the screen. */
+sealed interface CartEvent {
+    data class Added(val nameAr: String, val nameEn: String) : CartEvent
+    data object AddFailed : CartEvent
+}
 
 class CartViewModel(
     private val getCartUseCase: GetCartUseCase,
@@ -56,7 +74,23 @@ class CartViewModel(
     private val _uiState = MutableStateFlow(CartUiState())
     val uiState: StateFlow<CartUiState> = _uiState.asStateFlow()
 
+    private val _events = MutableSharedFlow<CartEvent>(extraBufferCapacity = 8)
+    val events: SharedFlow<CartEvent> = _events.asSharedFlow()
+
+    /** Set when a guest entered a promo code, so it is applied once they sign in. */
+    private var applyAfterLogin = false
+
     init {
+        viewModelScope.launch {
+            sessionManager.authState.collect { auth ->
+                if (auth.isLoggedIn && applyAfterLogin) {
+                    applyAfterLogin = false
+                    wonCodeStore.code?.let(::applyPromo)
+                } else if (!auth.isLoggedIn) {
+                    _uiState.update { it.copy(promo = null) }
+                }
+            }
+        }
         viewModelScope.launch {
             getCartUseCase().collectLatest { items ->
                 val subtotal = items.sumOf { it.totalCost() }
@@ -65,8 +99,9 @@ class CartViewModel(
                 val deliveryFee = if (isFree || subtotal == 0.0) 0.0 else 50.0
                 val total = subtotal + deliveryFee
 
-                _uiState.value = _uiState.value.copy(
+                _uiState.update { state -> state.copy(
                     cartItems = items,
+                    quantities = items.associate { item -> item.productId to item.qty },
                     subtotal = subtotal,
                     deliveryFee = deliveryFee,
                     total = total,
@@ -74,25 +109,45 @@ class CartViewModel(
                     // A quote is only valid for the cart it was computed on.
                     promo = null,
                     promoError = null
-                )
+                ) }
             }
         }
     }
 
     fun addToCart(productId: String, nameAr: String, nameEn: String, price: Double, imageUrl: String, brandAr: String, brandEn: String, qty: Int = 1) {
+        // Ignore double taps while the same product is still being added.
+        if (productId in _uiState.value.addingIds) return
+        _uiState.update { it.copy(addingIds = it.addingIds + productId) }
         viewModelScope.launch {
-            addToCartUseCase(
-                CartItem(
-                    productId = productId,
-                    productNameAr = nameAr,
-                    productNameEn = nameEn,
-                    price = price,
-                    qty = qty,
-                    imageUrl = imageUrl,
-                    brandAr = brandAr,
-                    brandEn = brandEn
+            val result = runCatching {
+                addToCartUseCase(
+                    CartItem(
+                        productId = productId,
+                        productNameAr = nameAr,
+                        productNameEn = nameEn,
+                        price = price,
+                        qty = qty,
+                        imageUrl = imageUrl,
+                        brandAr = brandAr,
+                        brandEn = brandEn
+                    )
                 )
-            )
+            }
+            if (result.isSuccess) {
+                // Keep the spinner until the cart flow reflects the new item, so the button goes
+                // straight from "adding" to "in cart" without flashing the old state.
+                withTimeoutOrNull(2_000) { _uiState.first { productId in it.quantities } }
+            }
+            _uiState.update { it.copy(addingIds = it.addingIds - productId) }
+            result.exceptionOrNull()?.let { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }
+            _events.tryEmit(if (result.isSuccess) CartEvent.Added(nameAr, nameEn) else CartEvent.AddFailed)
+        }
+    }
+
+    /** Sets a product's cart quantity directly (0 removes it); used by the card steppers. */
+    fun setQty(productId: String, qty: Int) {
+        viewModelScope.launch {
+            if (qty <= 0) removeFromCartUseCase(productId) else updateCartQtyUseCase(productId, qty)
         }
     }
 
@@ -126,10 +181,19 @@ class CartViewModel(
         Analytics.beginCheckout(analyticsItems())
     }
 
-    fun applyPromo(code: String) {
+    fun applyPromo(rawCode: String) {
+        val code = rawCode.trim().uppercase()
         val items = _uiState.value.cartItems
         if (items.isEmpty() || code.isBlank() || _uiState.value.isApplyingPromo) return
-        _uiState.value = _uiState.value.copy(isApplyingPromo = true, promoError = null)
+        if (!sessionManager.isLoggedIn) {
+            // Same as the website: promo codes need an account (POST cart/promo-code is
+            // authenticated). Keep the code and apply it as soon as the shopper signs in.
+            wonCodeStore.code = code
+            applyAfterLogin = true
+            _uiState.update { it.copy(promoNeedsLogin = true, promoError = null) }
+            return
+        }
+        _uiState.value = _uiState.value.copy(isApplyingPromo = true, promoError = null, promoNeedsLogin = false)
         viewModelScope.launch {
             placeOrderUseCase.applyPromo(code, items)
                 .onSuccess { quote ->
