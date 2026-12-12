@@ -44,6 +44,9 @@ import com.example.ui.theme.Primary
 import com.example.ui.theme.PrimaryLight
 import com.example.ui.theme.StarColor
 import com.example.ui.theme.TextSecondary
+import com.example.ui.components.AddToCartIconButton
+import com.example.ui.components.CartSnapshot
+import com.example.ui.components.CartStepperControl
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,8 +78,12 @@ fun ProductGridScreen(
     onRemoveDiscountFilter: () -> Unit,
     onLoadMore: () -> Unit = {},
     onRetry: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cart: CartSnapshot = CartSnapshot(),
+    onChangeQty: (Product, Int) -> Unit = { _, _ -> }
 ) {
+    // O(1) favorite lookups per card instead of scanning the favorites list for every item.
+    val favoriteIds = remember(uiState.favorites) { uiState.favorites.mapTo(HashSet()) { it.id } }
     var showNoProfileDialog by remember { mutableStateOf(false) }
     var showFilterDialog by remember { mutableStateOf(false) }
 
@@ -503,17 +510,24 @@ fun ProductGridScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                itemsIndexed(uiState.products, key = { _, p -> p.id }) { index, product ->
+                itemsIndexed(
+                    uiState.products,
+                    key = { _, p -> p.id },
+                    contentType = { _, _ -> "product" }
+                ) { index, product ->
                     if (index == uiState.products.lastIndex) {
                         LaunchedEffect(uiState.products.size) { onLoadMore() }
                     }
                     ProductCard(
                         product = product,
                         isArabic = isArabic,
-                        isFavorite = uiState.favorites.any { it.id == product.id },
+                        isFavorite = product.id in favoriteIds,
                         onProductClick = { onProductSelected(product.id) },
                         onFavoriteClick = { onToggleFavorite(product) },
-                        onAddToCartClick = { onAddToCart(product) }
+                        onAddToCartClick = { onAddToCart(product) },
+                        cartQty = cart.qty(product.id),
+                        isAddingToCart = cart.isAdding(product.id),
+                        onChangeQty = { qty -> onChangeQty(product, qty) }
                     )
                 }
             }
@@ -582,18 +596,26 @@ fun ProductCard(
     isFavorite: Boolean,
     onProductClick: () -> Unit,
     onFavoriteClick: () -> Unit,
-    onAddToCartClick: () -> Unit
+    onAddToCartClick: () -> Unit,
+    cartQty: Int = 0,
+    isAddingToCart: Boolean = false,
+    onChangeQty: (Int) -> Unit = {}
 ) {
     val hasDiscount = product.hasDiscount
     val isRecommended = product.isRecommended
     
+    // Like the website, a recommendation wins over a discount for the card highlight.
     val borderColor = when {
-        hasDiscount -> Color(0xFFD35E4E) // Coral Red for discounts
         isRecommended -> Color(0xFF1A8077) // Teal Green for recommended
+        hasDiscount -> Color(0xFFD35E4E) // Coral Red for discounts
         else -> Color.Transparent
     }
-    
-    val borderWidth = if (hasDiscount || isRecommended) 1.5.dp else 0.dp
+
+    val borderWidth = when {
+        isRecommended -> 2.dp
+        hasDiscount -> 1.5.dp
+        else -> 0.dp
+    }
 
     fun formatPrice(priceVal: Double): String {
         val priceStr = "${priceVal.toInt()}"
@@ -741,47 +763,16 @@ fun ProductCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         if (isArabic) {
-                            // Buttons Row on Left
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                // Teal Square Cart Button
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFF1A8077))
-                                        .clickable { onAddToCartClick() }
-                                        .testTag("add_to_cart_btn_${product.id}"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.ShoppingCart,
-                                        contentDescription = "Add to Cart",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-
-                                // Coral "شراء" Button
-                                Box(
-                                    modifier = Modifier
-                                        .height(32.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFFD35E4E))
-                                        .clickable { onAddToCartClick() }
-                                        .padding(horizontal = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "شراء",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
+                            // Buttons on Left: cart + buy, or the quantity stepper once in the cart
+                            ProductCardCartButtons(
+                                product = product,
+                                buyLabel = "شراء",
+                                cartFirst = true,
+                                cartQty = cartQty,
+                                isAdding = isAddingToCart,
+                                onAdd = onAddToCartClick,
+                                onChangeQty = onChangeQty
+                            )
 
                             // Price on Right
                             Column(horizontalAlignment = Alignment.End) {
@@ -825,93 +816,66 @@ fun ProductCard(
                                 }
                             }
 
-                            // Buttons Row on Right
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                // Coral "Buy" Button
-                                Box(
-                                    modifier = Modifier
-                                        .height(32.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFFD35E4E))
-                                        .clickable { onAddToCartClick() }
-                                        .padding(horizontal = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Buy",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-
-                                // Teal Square Cart Button
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFF1A8077))
-                                        .clickable { onAddToCartClick() }
-                                        .testTag("add_to_cart_btn_${product.id}"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.ShoppingCart,
-                                        contentDescription = "Add to Cart",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
+                            // Buttons on Right: buy + cart, or the quantity stepper once in the cart
+                            ProductCardCartButtons(
+                                product = product,
+                                buyLabel = "Buy",
+                                cartFirst = false,
+                                cartQty = cartQty,
+                                isAdding = isAddingToCart,
+                                onAdd = onAddToCartClick,
+                                onChangeQty = onChangeQty
+                            )
                         }
                     }
                 }
             }
 
-            // Badges overlay top-left
-            if (hasDiscount) {
-                val discountText = "\u200E-${product.discountPercentage ?: 0}%"
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(topStart = 12.dp, bottomEnd = 12.dp, topEnd = 4.dp, bottomStart = 4.dp))
-                        .background(Color(0xFFEA5455))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = discountText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
+            // Badges overlay top-left: "Recommended" first, then the discount (both can show).
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (isRecommended) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF1A8077))
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                            .testTag("recommended_badge_${product.id}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = if (isArabic) "موصى به" else "Recommended",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
-            } else if (isRecommended) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF1A8077))
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = if (isArabic) "موصى به" else "Recommended",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
+                if (hasDiscount) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(topStart = 12.dp, bottomEnd = 12.dp, topEnd = 4.dp, bottomStart = 4.dp))
+                            .background(Color(0xFFEA5455))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "\u200E-${product.discountPercentage ?: 0}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
@@ -937,6 +901,54 @@ fun ProductCard(
     }
 }
 
+@Composable
+private fun ProductCardCartButtons(
+    product: Product,
+    buyLabel: String,
+    cartFirst: Boolean,
+    cartQty: Int,
+    isAdding: Boolean,
+    onAdd: () -> Unit,
+    onChangeQty: (Int) -> Unit
+) {
+    CartStepperControl(
+        qty = cartQty,
+        isAdding = isAdding,
+        onChangeQty = onChangeQty,
+        testTag = "card_cart_${product.id}"
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            val cart: @Composable () -> Unit = {
+                AddToCartIconButton(
+                    onClick = onAdd,
+                    modifier = Modifier.testTag("add_to_cart_btn_${product.id}")
+                )
+            }
+            if (cartFirst) cart()
+            Box(
+                modifier = Modifier
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFD35E4E))
+                    .clickable { onAdd() }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = buyLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            if (!cartFirst) cart()
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductDetailsScreen(
@@ -946,7 +958,11 @@ fun ProductDetailsScreen(
     onBack: () -> Unit,
     onToggleFavorite: () -> Unit,
     onAddToCart: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cartQty: Int = 0,
+    isAddingToCart: Boolean = false,
+    onChangeQty: (Int) -> Unit = {},
+    onViewCart: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -982,15 +998,12 @@ fun ProductDetailsScreen(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
-                // Product Image Hero
-                AsyncImage(
-                    model = product.imageUrl,
+                // Product gallery: every image and video, swipeable, tap for full screen.
+                val gallery = remember(product.id, product.media, product.imageUrl) { product.gallery() }
+                ProductMediaGallery(
+                    media = gallery,
                     contentDescription = product.name(isArabic),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(280.dp)
-                        .background(PrimaryLight),
-                    contentScale = ContentScale.Crop
+                    height = 300.dp
                 )
 
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -1197,30 +1210,75 @@ fun ProductDetailsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .navigationBarsPadding()
                         .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(
-                        onClick = onAddToCart,
-                        enabled = product.inStock,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("details_add_to_cart"),
-                        colors = ButtonDefaults.buttonColors(containerColor = Primary),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.ShoppingCart, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (product.inStock) {
-                                stringResource(R.string.add_to_cart)
+                    when {
+                        // In the cart: quantity stepper + "View cart", kept in sync with the cart.
+                        cartQty > 0 && !isAddingToCart -> {
+                            CartStepperControl(
+                                qty = cartQty,
+                                isAdding = false,
+                                onChangeQty = onChangeQty,
+                                color = Primary,
+                                height = 50.dp,
+                                testTag = "details_cart"
+                            ) {}
+                            Button(
+                                onClick = onViewCart,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .testTag("details_view_cart"),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1A8077)),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (isArabic) "في السلة · عرض السلة" else "In cart · View cart",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        else -> Button(
+                            onClick = onAddToCart,
+                            enabled = product.inStock && !isAddingToCart,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("details_add_to_cart"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Primary,
+                                disabledContainerColor = if (isAddingToCart) Primary.copy(alpha = 0.7f) else Color.Unspecified
+                            ),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            if (isAddingToCart) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(22.dp).testTag("details_add_loading")
+                                )
                             } else {
-                                if (isArabic) "غير متوفر حالياً" else "Out of stock"
-                            },
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
+                                Icon(imageVector = Icons.Default.ShoppingCart, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (product.inStock) {
+                                        stringResource(R.string.add_to_cart)
+                                    } else {
+                                        if (isArabic) "غير متوفر حالياً" else "Out of stock"
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1235,7 +1293,9 @@ fun FavoritesScreen(
     onProductSelected: (String) -> Unit,
     onRemoveFavorite: (Product) -> Unit,
     onAddToCart: (Product) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cart: CartSnapshot = CartSnapshot(),
+    onChangeQty: (Product, Int) -> Unit = { _, _ -> }
 ) {
     Scaffold(
         modifier = modifier.testTag("favorites_screen")
@@ -1279,14 +1339,17 @@ fun FavoritesScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(uiState.favorites, key = { it.id }) { product ->
+                items(uiState.favorites, key = { it.id }, contentType = { "product" }) { product ->
                     ProductCard(
                         product = product,
                         isArabic = isArabic,
                         isFavorite = true,
                         onProductClick = { onProductSelected(product.id) },
                         onFavoriteClick = { onRemoveFavorite(product) },
-                        onAddToCartClick = { onAddToCart(product) }
+                        onAddToCartClick = { onAddToCart(product) },
+                        cartQty = cart.qty(product.id),
+                        isAddingToCart = cart.isAdding(product.id),
+                        onChangeQty = { qty -> onChangeQty(product, qty) }
                     )
                 }
             }

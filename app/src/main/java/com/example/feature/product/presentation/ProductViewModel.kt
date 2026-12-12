@@ -205,7 +205,7 @@ class ProductViewModel(
                 .onSuccess { result ->
                     _uiState.update {
                         it.copy(
-                            products = result.products,
+                            products = result.products.markRecommended(query),
                             page = 1,
                             hasNextPage = result.hasNextPage,
                             totalProducts = result.total,
@@ -228,11 +228,12 @@ class ProductViewModel(
         _uiState.update { it.copy(isLoadingMore = true) }
         loadJob = viewModelScope.launch {
             val next = state.page + 1
-            getProductsUseCase(buildQuery(page = next))
+            val query = buildQuery(page = next)
+            getProductsUseCase(query)
                 .onSuccess { result ->
                     _uiState.update {
                         it.copy(
-                            products = (it.products + result.products).distinctBy { p -> p.id },
+                            products = (it.products + result.products.markRecommended(query)).distinctBy { p -> p.id },
                             page = next,
                             hasNextPage = result.hasNextPage,
                             isLoadingMore = false
@@ -296,6 +297,16 @@ class ProductViewModel(
             onSale = state.filterDiscountsOnly
         )
     }
+
+    /**
+     * The API never fills `isRecommended` (ProductResource reads an `is_recommended` attribute nothing
+     * sets). When the server applied the "recommended" filter — it only does for a signed-in shopper
+     * with a beauty profile — every product it returns is a match, so flag them for the card's
+     * highlighted border and "Recommended" badge.
+     */
+    private fun List<Product>.markRecommended(query: ProductQuery): List<Product> =
+        if (query.recommended && sessionManager.isLoggedIn) map { if (it.isRecommended) it else it.copy(isRecommended = true) }
+        else this
 
     /** Maps a set of brand/category names (Arabic or English) to their backend IDs. */
     private fun namesToIds(names: Collection<String>, options: List<Triple<Int, String, String>>): List<Int> =

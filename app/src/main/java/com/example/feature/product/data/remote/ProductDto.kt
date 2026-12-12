@@ -4,6 +4,8 @@ import com.example.feature.product.domain.model.Brand
 import com.example.feature.product.domain.model.Category
 import com.example.feature.product.domain.model.FilterOption
 import com.example.feature.product.domain.model.Product
+import com.example.feature.product.domain.model.ProductMedia
+import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import kotlin.math.roundToInt
 
@@ -35,8 +37,35 @@ data class ProductDto(
     val rating: Double = 0.0,
     val isInWishlist: Boolean = false,
     val isRecommended: Boolean = false,
-    val ratingCount: Int = 0
+    val ratingCount: Int = 0,
+    // Gallery: ordered media (details only), plain image list (lists + details) and an optional video.
+    val images: List<String?> = emptyList(),
+    val media: List<ProductMediaDto> = emptyList(),
+    @Json(name = "video_url") val videoUrl: String? = null
 ) {
+    /** Same order of preference as the website's getProductMedia: media, then images, then image. */
+    private fun toMedia(): List<ProductMedia> {
+        val fromMedia = media.mapNotNull { item ->
+            val url = item.url?.trim().orEmpty()
+            if (url.isEmpty()) null
+            else ProductMedia(
+                type = if (item.type == "video") ProductMedia.VIDEO else ProductMedia.IMAGE,
+                url = url,
+                thumbnail = item.thumbnail?.trim()?.ifEmpty { null }
+            )
+        }
+        val base = fromMedia.ifEmpty {
+            images.mapNotNull { it?.trim()?.ifEmpty { null } }.map { ProductMedia(ProductMedia.IMAGE, it) }
+        }.ifEmpty {
+            listOfNotNull(image?.trim()?.ifEmpty { null }).map { ProductMedia(ProductMedia.IMAGE, it) }
+        }
+        val video = videoUrl?.trim()?.ifEmpty { null }
+        if (video == null || base.any { it.url == video }) return base
+        val isYouTube = Regex("^(https?:)?//(www\\.|m\\.)?(youtube\\.com|youtu\\.be|youtube-nocookie\\.com)/", RegexOption.IGNORE_CASE)
+            .containsMatchIn(video)
+        return base + ProductMedia(if (isYouTube) ProductMedia.YOUTUBE else ProductMedia.VIDEO, video)
+    }
+
     fun toDomain(): Product {
         val effectivePrice = finalPrice ?: price
         return Product(
@@ -69,10 +98,18 @@ data class ProductDto(
             discountPercentage = discountPercentage?.roundToInt(),
             inStock = inStock,
             isRecommended = isRecommended,
-            isInWishlist = isInWishlist
+            isInWishlist = isInWishlist,
+            media = toMedia()
         )
     }
 }
+
+@JsonClass(generateAdapter = true)
+data class ProductMediaDto(
+    val type: String? = null,
+    val url: String? = null,
+    val thumbnail: String? = null
+)
 
 @JsonClass(generateAdapter = true)
 data class CategoryDto(
@@ -116,14 +153,18 @@ data class NamedRefDto(
 }
 
 /** Strips HTML tags / common entities from rich-text descriptions for plain display. */
+private val HTML_TAG = Regex("<[^>]*>")
+private val WHITESPACE = Regex("\\s+")
+
 internal fun String?.stripHtml(): String {
     if (this.isNullOrBlank()) return ""
+    // Regexes are compiled once: this runs for every product in every page.
     return this
-        .replace(Regex("<[^>]*>"), " ")
+        .replace(HTML_TAG, " ")
         .replace("&nbsp;", " ")
         .replace("&amp;", "&")
         .replace("&quot;", "\"")
         .replace("&#39;", "'")
-        .replace(Regex("\\s+"), " ")
+        .replace(WHITESPACE, " ")
         .trim()
 }

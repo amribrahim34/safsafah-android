@@ -35,8 +35,14 @@ data class Product(
     val hairTypeAr: String = "",
     val hairTypeEn: String = "",
     val hairConcernAr: String = "",
-    val hairConcernEn: String = ""
+    val hairConcernEn: String = "",
+    /** All gallery items (images and videos) in display order; may be empty on old responses. */
+    val media: List<ProductMedia> = emptyList()
 ) {
+    /** The gallery to show: [media], or the main image when the API sent none. */
+    fun gallery(): List<ProductMedia> =
+        media.ifEmpty { listOfNotNull(imageUrl.ifBlank { null }).map { ProductMedia(ProductMedia.IMAGE, it) } }
+
     fun name(isArabic: Boolean): String = if (isArabic) nameAr else nameEn
     fun brand(isArabic: Boolean): String = if (isArabic) brandAr else brandEn
     fun category(isArabic: Boolean): String = if (isArabic) categoryAr else categoryEn
@@ -51,6 +57,24 @@ data class Product(
 
     fun toAnalyticsItem(quantity: Int = 1) =
         com.example.core.Analytics.Item(id, nameEn.ifBlank { nameAr }, brandEn.ifBlank { brandAr }, price, quantity)
+}
+
+/** One product gallery item: an image, a direct video file, or a YouTube link. */
+@Serializable
+data class ProductMedia(
+    val type: String,
+    val url: String,
+    val thumbnail: String? = null
+) {
+    val isImage: Boolean get() = type == IMAGE
+    val isVideo: Boolean get() = type == VIDEO
+    val isYouTube: Boolean get() = type == YOUTUBE
+
+    companion object {
+        const val IMAGE = "image"
+        const val VIDEO = "video"
+        const val YOUTUBE = "youtube"
+    }
 }
 
 @Serializable

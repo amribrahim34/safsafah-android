@@ -54,13 +54,20 @@ import com.example.feature.product.domain.model.Category
 import com.example.feature.product.domain.model.Product
 import com.example.feature.product.presentation.ProductUiState
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import com.example.feature.cart.presentation.CartEvent
+import com.example.ui.components.AddToCartIconButton
+import com.example.ui.components.CartSnapshot
+import com.example.ui.components.CartStepperControl
+import com.example.ui.components.TopToastHost
+import com.example.ui.components.TopToastType
+import com.example.ui.components.rememberTopToastState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 
 sealed class Screen {
     object Home : Screen()
@@ -97,7 +104,29 @@ fun MainScreen(
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+    val toast = rememberTopToastState()
+    // Set when the shopper leaves checkout to sign in (e.g. to use a promo code), to come back after.
+    var returnToCheckout by remember { mutableStateOf(false) }
+
+    // Cart results become a SweetAlert-style toast at the top of the screen.
+    LaunchedEffect(cartViewModel) {
+        cartViewModel.events.collect { event ->
+            when (event) {
+                is CartEvent.Added -> toast.show(
+                    AppLanguage.text("تمت إضافة ${event.nameAr} إلى السلة", "${event.nameEn.ifBlank { "Item" }} added to cart"),
+                    TopToastType.Success
+                )
+                CartEvent.AddFailed -> toast.show(
+                    AppLanguage.text("تعذّرت الإضافة إلى السلة، حاولي مرة أخرى", "Couldn't add to cart. Please try again."),
+                    TopToastType.Error
+                )
+            }
+        }
+    }
+    val cartSnapshot = remember(cartUiState.quantities, cartUiState.addingIds) {
+        CartSnapshot(cartUiState.quantities, cartUiState.addingIds)
+    }
+    val onChangeQty: (Product, Int) -> Unit = remember(cartViewModel) { { p: Product, qty: Int -> cartViewModel.setQty(p.id, qty) } }
 
     var privacyAvailable by remember { mutableStateOf(false) }
     val privacyUrl = "${BuildConfig.SITE_URL}/${AppLanguage.code}/privacy-policy"
@@ -107,7 +136,8 @@ fun MainScreen(
     LaunchedEffect(authUiState.justAuthenticated) {
         if (authUiState.justAuthenticated) {
             authViewModel.consumeAuthenticatedEvent()
-            currentScreen = Screen.Home
+            currentScreen = if (returnToCheckout && cartUiState.cartItems.isNotEmpty()) Screen.Checkout else Screen.Home
+            returnToCheckout = false
         }
     }
     // If the user logs out while on a logged-in-only tab, fall back to Home.
@@ -126,11 +156,9 @@ fun MainScreen(
         }
     }
 
-    fun addToCart(product: Product, openCart: Boolean) {
+    fun addToCart(product: Product) {
         if (!product.inStock) {
-            coroutineScope.launch {
-                snackbar.showSnackbar(AppLanguage.text("المنتج غير متوفر حالياً", "This product is out of stock"))
-            }
+            toast.show(AppLanguage.text("المنتج غير متوفر حالياً", "This product is out of stock"), TopToastType.Error)
             return
         }
         cartViewModel.addToCart(
@@ -143,14 +171,7 @@ fun MainScreen(
             brandEn = product.brandEn
         )
         Analytics.addToCart(product.toAnalyticsItem())
-        coroutineScope.launch {
-            if (openCart) {
-                drawerState.open()
-            } else {
-                snackbar.currentSnackbarData?.dismiss()
-                snackbar.showSnackbar(AppLanguage.text("تمت الإضافة إلى السلة", "Added to cart"))
-            }
-        }
+        // Feedback comes from CartEvent (top toast) and the button switching to its "in cart" state.
     }
 
     fun startCheckout() {
@@ -166,6 +187,7 @@ fun MainScreen(
     }
 
     Localized {
+      Box(Modifier.fillMaxSize()) {
         val showChrome = activeProductId == null &&
             currentScreen != Screen.Checkout && currentScreen != Screen.Auth
 
@@ -242,7 +264,6 @@ fun MainScreen(
                         }
                     }
                 },
-                snackbarHost = { SnackbarHost(snackbar) },
                 modifier = modifier
             ) { paddingValues ->
                 Box(
@@ -253,13 +274,19 @@ fun MainScreen(
                 ) {
                     val productId = activeProductId
                     if (productId != null) {
-                        val listed = with(productUiState) {
-                            (products + newArrivals + bestSellers + offers + spotlight + sunCare + favorites)
-                                .firstOrNull { it.id == productId && it.descriptionAr.isNotEmpty() }
+                        val listed = remember(productId, productUiState.products, productUiState.newArrivals,
+                            productUiState.bestSellers, productUiState.offers, productUiState.spotlight,
+                            productUiState.sunCare) {
+                            with(productUiState) {
+                                sequenceOf(products, newArrivals, bestSellers, offers, spotlight, sunCare)
+                                    .flatMap { it.asSequence() }
+                                    .firstOrNull { it.id == productId && it.descriptionAr.isNotEmpty() }
+                            }
                         }
-                        val product = listed ?: productUiState.selectedProduct?.takeIf { it.id == productId }
+                        // Always fetch the full details (all media, video); show the listed copy meanwhile.
+                        LaunchedEffect(productId) { productViewModel.selectProduct(productId) }
+                        val product = productUiState.selectedProduct?.takeIf { it.id == productId } ?: listed
                         if (product == null) {
-                            LaunchedEffect(productId) { productViewModel.selectProduct(productId) }
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 val error = productUiState.detailError
                                 if (error == null) {
@@ -281,7 +308,11 @@ fun MainScreen(
                                 isFavorite = productViewModel.isProductFavorite(product.id),
                                 onBack = { activeProductId = null },
                                 onToggleFavorite = { productViewModel.toggleFavorite(product) },
-                                onAddToCart = { addToCart(product, openCart = true) }
+                                onAddToCart = { addToCart(product) },
+                                cartQty = cartSnapshot.qty(product.id),
+                                isAddingToCart = cartSnapshot.isAdding(product.id),
+                                onChangeQty = { qty -> onChangeQty(product, qty) },
+                                onViewCart = { coroutineScope.launch { drawerState.open() } }
                             )
                         }
                     } else {
@@ -294,7 +325,10 @@ fun MainScreen(
                                     authViewModel.register(name, email, phone, pw)
                                 },
                                 onSwitchMode = { authViewModel.switchMode(it) },
-                                onContinueAsGuest = { currentScreen = Screen.Home },
+                                onContinueAsGuest = {
+                                    currentScreen = if (returnToCheckout) Screen.Checkout else Screen.Home
+                                    returnToCheckout = false
+                                },
                                 onGoogleToken = authViewModel::loginWithGoogle,
                                 onGoogleError = authViewModel::showError
                             )
@@ -314,13 +348,19 @@ fun MainScreen(
                                 onDone = {
                                     cartViewModel.resetCheckout()
                                     currentScreen = Screen.Home
+                                },
+                                onSignIn = {
+                                    returnToCheckout = true
+                                    currentScreen = Screen.Auth
                                 }
                             )
                             Screen.Home -> HomeScreen(
                                 uiState = productUiState,
                                 isArabic = isArabic,
                                 onProductSelected = { id -> activeProductId = id },
-                                onAddToCart = { addToCart(it, openCart = false) },
+                                onAddToCart = { addToCart(it) },
+                                cart = cartSnapshot,
+                                onChangeQty = onChangeQty,
                                 onShowAll = { openCatalog() },
                                 onShowOffers = { openCatalog(saleOnly = true) },
                                 onShowCategory = { openCatalog(category = it) },
@@ -336,7 +376,7 @@ fun MainScreen(
                                 onSearchChanged = { query -> productViewModel.updateSearchQuery(query) },
                                 onToggleSkinMatch = { productViewModel.toggleSkinMatch() },
                                 onToggleFavorite = { prod -> productViewModel.toggleFavorite(prod) },
-                                onAddToCart = { addToCart(it, openCart = false) },
+                                onAddToCart = { addToCart(it) },
                                 onNavigateToProfile = {
                                     currentScreen = if (isLoggedIn) Screen.BeautyProfile else Screen.Auth
                                 },
@@ -346,14 +386,18 @@ fun MainScreen(
                                 onClearAllFilters = { productViewModel.clearAllFilters() },
                                 onRemoveDiscountFilter = { productViewModel.removeDiscountFilter() },
                                 onLoadMore = productViewModel::loadMore,
-                                onRetry = productViewModel::refresh
+                                onRetry = productViewModel::refresh,
+                                cart = cartSnapshot,
+                                onChangeQty = onChangeQty
                             )
                             Screen.Favorites -> FavoritesScreen(
                                 uiState = productUiState,
                                 isArabic = isArabic,
                                 onProductSelected = { id -> activeProductId = id },
                                 onRemoveFavorite = { prod -> productViewModel.toggleFavorite(prod) },
-                                onAddToCart = { addToCart(it, openCart = false) }
+                                onAddToCart = { addToCart(it) },
+                                cart = cartSnapshot,
+                                onChangeQty = onChangeQty
                             )
                             Screen.Cart -> CartDrawerContent(
                                 uiState = cartUiState,
@@ -374,6 +418,9 @@ fun MainScreen(
                 }
             }
         }
+        // Drawn last so it floats above screens, dialogs' scrim-less content and the cart drawer.
+        TopToastHost(toast, Modifier.align(Alignment.TopCenter))
+      }
     }
 }
 
@@ -498,82 +545,112 @@ fun HomeScreen(
     onShowCategory: (String) -> Unit,
     onShowBrand: (String) -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cart: CartSnapshot = CartSnapshot(),
+    onChangeQty: (Product, Int) -> Unit = { _, _ -> }
 ) {
-    Column(
+    // A LazyColumn (not Column + verticalScroll): only the sections on screen are composed and
+    // laid out, and each product row is a LazyRow, so scrolling no longer measures ~60 cards and
+    // their images at once.
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .background(MaterialTheme.colorScheme.background)
+            .testTag("home_list")
     ) {
-        HomeAnnouncementBar(isArabic)
-        HomeSearchBar(isArabic, onShowAll)
-        HomeHeroBanner(isArabic, onShowAll)
+        item(key = "announcement", contentType = "announcement") { HomeAnnouncementBar(isArabic) }
+        item(key = "search", contentType = "search") { HomeSearchBar(isArabic, onShowAll) }
+        item(key = "hero", contentType = "banner") { HomeHeroBanner(isArabic, onShowAll) }
 
         if (uiState.isHomeLoading) {
-            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Primary)
+            item(key = "loading", contentType = "loading") {
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Primary)
+                }
             }
         }
         uiState.homeError?.let { message ->
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(message, color = TextSecondary, textAlign = TextAlign.Center)
-                TextButton(onClick = onRetry) {
-                    Text(if (isArabic) "إعادة المحاولة" else "Retry", color = Primary, fontWeight = FontWeight.Bold)
+            item(key = "error", contentType = "error") {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(message, color = TextSecondary, textAlign = TextAlign.Center)
+                    TextButton(onClick = onRetry) {
+                        Text(if (isArabic) "إعادة المحاولة" else "Retry", color = Primary, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
 
-        @Composable
-        fun section(title: String, products: List<Product>, onMore: () -> Unit) {
+        fun section(key: String, title: String, products: List<Product>, onMore: () -> Unit) {
             if (products.isEmpty()) return
-            HomeSectionHeader(title, if (isArabic) "المزيد" else "More", onMore)
-            HomeProductRow(products, isArabic, onProductSelected, onAddToCart)
+            item(key = "${key}_header", contentType = "header") {
+                HomeSectionHeader(title, if (isArabic) "المزيد" else "More", onMore)
+            }
+            item(key = "${key}_row", contentType = "product_row") {
+                HomeProductRow(products, isArabic, cart, onProductSelected, onAddToCart, onChangeQty)
+            }
         }
 
-        section(if (isArabic) "عروض وتخفيضات" else "Offers & Discounts", uiState.offers, onShowOffers)
+        section("offers", if (isArabic) "عروض وتخفيضات" else "Offers & Discounts", uiState.offers, onShowOffers)
 
-        Spacer(modifier = Modifier.height(8.dp))
-        HomeTrustBadges(isArabic, uiState.offers.maxOfOrNull { it.discountPercentage ?: 0 } ?: 0)
+        item(key = "trust", contentType = "trust") {
+            Column {
+                Spacer(modifier = Modifier.height(8.dp))
+                HomeTrustBadges(isArabic, uiState.offers.maxOfOrNull { it.discountPercentage ?: 0 } ?: 0)
+            }
+        }
 
-        section(if (isArabic) "وصل حديثاً" else "New Arrivals", uiState.newArrivals, onShowAll)
+        section("new", if (isArabic) "وصل حديثاً" else "New Arrivals", uiState.newArrivals, onShowAll)
 
         if (uiState.categories.isNotEmpty()) {
-            HomeSectionHeader(
-                title = if (isArabic) "تسوق حسب الفئة" else "Shop by Category",
-                actionLabel = if (isArabic) "الكل" else "All",
-                onAction = onShowAll
-            )
-            HomeCategoryRow(uiState.categories, isArabic, onShowCategory)
+            item(key = "categories_header", contentType = "header") {
+                HomeSectionHeader(
+                    title = if (isArabic) "تسوق حسب الفئة" else "Shop by Category",
+                    actionLabel = if (isArabic) "الكل" else "All",
+                    onAction = onShowAll
+                )
+            }
+            item(key = "categories_row", contentType = "category_row") {
+                HomeCategoryRow(uiState.categories, isArabic, onShowCategory)
+            }
         }
 
-        section(if (isArabic) "تسوق Some By Mi" else "Shop Some By Mi", uiState.spotlight) {
+        section("spotlight", if (isArabic) "تسوق Some By Mi" else "Shop Some By Mi", uiState.spotlight) {
             onShowBrand("Some By Mi")
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-        HomePromoBanner(isArabic, onShowAll)
+        item(key = "promo", contentType = "banner") {
+            Column {
+                Spacer(modifier = Modifier.height(8.dp))
+                HomePromoBanner(isArabic, onShowAll)
+            }
+        }
 
-        section(if (isArabic) "منتجات الحماية من الشمس" else "Sun Protection", uiState.sunCare) {
+        section("sun", if (isArabic) "منتجات الحماية من الشمس" else "Sun Protection", uiState.sunCare) {
             onShowCategory("Sunscreen")
         }
 
         if (uiState.brands.isNotEmpty()) {
-            HomeSectionHeader(
-                title = if (isArabic) "تسوق حسب العلامة التجارية" else "Shop by Brand",
-                actionLabel = if (isArabic) "الكل" else "All",
-                onAction = onShowAll
-            )
-            HomeBrandGrid(uiState.brands, onShowBrand)
+            item(key = "brands_header", contentType = "header") {
+                HomeSectionHeader(
+                    title = if (isArabic) "تسوق حسب العلامة التجارية" else "Shop by Brand",
+                    actionLabel = if (isArabic) "الكل" else "All",
+                    onAction = onShowAll
+                )
+            }
+            item(key = "brands_row", contentType = "brand_row") { HomeBrandGrid(uiState.brands, onShowBrand) }
         }
 
-        section(if (isArabic) "الأكثر مبيعاً" else "Best Sellers", uiState.bestSellers, onShowAll)
+        section("best", if (isArabic) "الأكثر مبيعاً" else "Best Sellers", uiState.bestSellers, onShowAll)
 
-        Spacer(modifier = Modifier.height(24.dp))
-        HomeFooter(isArabic)
+        item(key = "footer", contentType = "footer") {
+            Column {
+                Spacer(modifier = Modifier.height(24.dp))
+                HomeFooter(isArabic)
+            }
+        }
     }
 }
 
@@ -739,22 +816,26 @@ private fun HomeSectionHeader(
 private fun HomeProductRow(
     products: List<Product>,
     isArabic: Boolean,
+    cart: CartSnapshot,
     onProductSelected: (String) -> Unit,
-    onAddToCart: (Product) -> Unit
+    onAddToCart: (Product) -> Unit,
+    onChangeQty: (Product, Int) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        products.forEach { product ->
+        // No item keys: home lists come straight from the API and a duplicate id would crash.
+        items(products, contentType = { "product" }) { product ->
             HomeProductCard(
                 product = product,
                 isArabic = isArabic,
+                cartQty = cart.qty(product.id),
+                isAdding = cart.isAdding(product.id),
                 onClick = { onProductSelected(product.id) },
-                onAddToCart = { onAddToCart(product) }
+                onAddToCart = { onAddToCart(product) },
+                onChangeQty = { qty -> onChangeQty(product, qty) }
             )
         }
     }
@@ -764,8 +845,11 @@ private fun HomeProductRow(
 private fun HomeProductCard(
     product: Product,
     isArabic: Boolean,
+    cartQty: Int,
+    isAdding: Boolean,
     onClick: () -> Unit,
-    onAddToCart: () -> Unit
+    onAddToCart: () -> Unit,
+    onChangeQty: (Int) -> Unit
 ) {
     val hasDiscount = product.hasDiscount
     val discountText = "\u200E-${product.discountPercentage ?: 0}%"
@@ -844,19 +928,20 @@ private fun HomeProductCard(
                         fontWeight = FontWeight.Bold,
                         color = HomeCoral
                     )
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Primary)
-                            .clickable { onAddToCart() },
-                        contentAlignment = Alignment.Center
+                    // "+" button -> spinner while adding -> "- qty +" stepper once in the cart.
+                    CartStepperControl(
+                        qty = cartQty,
+                        isAdding = isAdding,
+                        onChangeQty = onChangeQty,
+                        color = Primary,
+                        height = 30.dp,
+                        testTag = "home_cart_${product.id}"
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Add to cart",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
+                        AddToCartIconButton(
+                            onClick = onAddToCart,
+                            color = Primary,
+                            size = 30.dp,
+                            icon = Icons.Default.Add
                         )
                     }
                 }
@@ -921,14 +1006,12 @@ private fun HomeCategoryRow(
     isArabic: Boolean,
     onCategory: (String) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        categories.forEach { category ->
+        items(categories) { category ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -1025,14 +1108,12 @@ private fun HomeBrandGrid(
     brands: List<Brand>,
     onBrand: (String) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        brands.forEach { brand ->
+        items(brands) { brand ->
             Box(
                 modifier = Modifier
                     .size(width = 110.dp, height = 64.dp)
