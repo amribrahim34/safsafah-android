@@ -135,9 +135,9 @@ dependencies {
   implementation(libs.androidx.paging.runtime)
   implementation(libs.androidx.paging.compose)
   implementation(libs.converter.moshi)
-  // firebase-ai and firebase-appcheck-recaptcha were removed: nothing in the app uses them and
-  // together they pulled several MB (Ktor, reCAPTCHA Enterprise) into the APK.
+  implementation(libs.firebase.ai)
   implementation(libs.firebase.analytics)
+  implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)
