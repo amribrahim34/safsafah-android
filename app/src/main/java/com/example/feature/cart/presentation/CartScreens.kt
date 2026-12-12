@@ -21,6 +21,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.core.formatPrice
 import com.example.feature.cart.domain.model.CartItem
 import com.example.ui.theme.*
 
@@ -129,9 +132,9 @@ fun CartDrawerContent(
                             if (isArabic) "مبروك! حصلتِ على توصيل مجاني 🎉" else "Congrats! You got Free Delivery 🎉"
                         } else {
                             if (isArabic) {
-                                "أضيفي ج.م ${remaining.toInt()} أخرى للحصول على توصيل مجاني!"
+                                "أضيفي ${formatPrice(remaining)} أخرى للحصول على توصيل مجاني!"
                             } else {
-                                "Add EGP ${remaining.toInt()} more for FREE Delivery!"
+                                "Add ${formatPrice(remaining)} more for FREE Delivery!"
                             }
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -189,7 +192,7 @@ fun CartDrawerContent(
                             style = MaterialTheme.typography.bodyLarge
                         )
                         Text(
-                            text = if (isArabic) "${subtotal.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${subtotal.toInt()}",
+                            text = formatPrice(subtotal),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -207,7 +210,7 @@ fun CartDrawerContent(
                             text = if (uiState.isFreeDelivery) {
                                 stringResource(R.string.free)
                             } else {
-                                if (isArabic) "${uiState.deliveryFee.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${uiState.deliveryFee.toInt()}"
+                                formatPrice(uiState.deliveryFee)
                             },
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.SemiBold,
@@ -228,7 +231,7 @@ fun CartDrawerContent(
                             color = Primary
                         )
                         Text(
-                            text = if (isArabic) "${uiState.total.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${uiState.total.toInt()}",
+                            text = formatPrice(uiState.total),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = Primary
@@ -288,7 +291,7 @@ fun CartItemRow(
                     .size(70.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(PrimaryLight),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -312,7 +315,7 @@ fun CartItemRow(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (isArabic) "${item.price.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${item.price.toInt()}",
+                    text = formatPrice(item.price),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Primary,
                     fontWeight = FontWeight.Bold
@@ -345,7 +348,7 @@ fun CartItemRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    QuantityButton(Icons.Default.KeyboardArrowDown, "Decrease", onDecrement)
+                    QuantityButton(ImageVector.vectorResource(R.drawable.ic_minus), "Decrease", onDecrement)
 
                     Text(
                         text = item.qty.toString(),
@@ -395,7 +398,8 @@ fun CheckoutScreen(
     onApplyPromo: (String) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
-    onSignIn: () -> Unit = {}
+    onSignIn: () -> Unit = {},
+    onUsePointsChange: (Boolean) -> Unit = {}
 ) {
     var name by remember { mutableStateOf(initialName) }
     var address by remember { mutableStateOf("") }
@@ -406,7 +410,12 @@ fun CheckoutScreen(
     val shownSubtotal = promo?.subtotal ?: uiState.subtotal
     val freeShipping = shownSubtotal > 2000.0
     val shipping = if (freeShipping) 0.0 else 50.0
-    val shownTotal = shownSubtotal - (promo?.discount ?: 0.0) + shipping
+    // Loyalty points go towards the products after any promo code, never the shipping.
+    val points = if (isLoggedIn) uiState.points else null
+    val redeemablePoints = points?.redeemableFor(shownSubtotal - (promo?.discount ?: 0.0)) ?: 0
+    val pointsApplied = uiState.usePoints && redeemablePoints > 0
+    val pointsDiscount = if (pointsApplied) points!!.discountFor(redeemablePoints) else 0.0
+    val shownTotal = shownSubtotal - (promo?.discount ?: 0.0) - pointsDiscount + shipping
     var nameError by remember { mutableStateOf(false) }
     var addressError by remember { mutableStateOf(false) }
     var phoneError by remember { mutableStateOf(false) }
@@ -525,9 +534,9 @@ fun CheckoutScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = if (isArabic) {
-                                "طلب رقم ${order.id} · الإجمالي ${order.total.toInt()} ج.م"
+                                "طلب رقم ${order.id} · الإجمالي ${formatPrice(order.total)}"
                             } else {
-                                "Order #${order.id} · Total EGP ${order.total.toInt()}"
+                                "Order #${order.id} · Total ${formatPrice(order.total)}"
                             },
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
@@ -579,7 +588,7 @@ fun CheckoutScreen(
                                 ) {
                                     Text(stringResource(R.string.subtotal), color = TextSecondary)
                                     Text(
-                                        text = if (isArabic) "${shownSubtotal.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${shownSubtotal.toInt()}",
+                                        text = formatPrice(shownSubtotal),
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -593,7 +602,7 @@ fun CheckoutScreen(
                                         text = if (freeShipping) {
                                             stringResource(R.string.free)
                                         } else {
-                                            if (isArabic) "${shipping.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${shipping.toInt()}"
+                                            formatPrice(shipping)
                                         },
                                         fontWeight = FontWeight.Medium,
                                         color = if (freeShipping) Primary else TextPrimary
@@ -606,7 +615,17 @@ fun CheckoutScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(if (isArabic) "خصم ${it.code}" else "Discount ${it.code}", color = TextSecondary)
-                                        Text("-${it.discount.toInt()} ${stringResource(R.string.egp)}", color = Primary)
+                                        Text("\u200E-" + formatPrice(it.discount), color = Primary)
+                                    }
+                                }
+                                if (pointsApplied) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(if (isArabic) "خصم النقاط" else "Points discount", color = TextSecondary)
+                                        Text("\u200E-" + formatPrice(pointsDiscount), color = Primary)
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -622,7 +641,7 @@ fun CheckoutScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = if (isArabic) "${shownTotal.toInt()} ${stringResource(R.string.egp)}" else "${stringResource(R.string.egp)} ${shownTotal.toInt()}",
+                                        text = formatPrice(shownTotal),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = Primary
@@ -642,6 +661,48 @@ fun CheckoutScreen(
                             onApply = { onApplyPromo(code) },
                             onSignIn = onSignIn
                         )
+                    }
+
+                    if (points != null && points.balance > 0 && points.pointValue > 0.0) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().testTag("points_card"),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text(
+                                        text = if (isArabic) "نقاطك: ${points.balance}" else "Your points: ${points.balance}",
+                                        fontWeight = FontWeight.Bold,
+                                        color = Primary
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    if (redeemablePoints > 0) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(
+                                                checked = uiState.usePoints,
+                                                onCheckedChange = onUsePointsChange,
+                                                modifier = Modifier.testTag("use_points")
+                                            )
+                                            Text(
+                                                if (isArabic) {
+                                                    "استخدمي $redeemablePoints نقطة واخصمي ${formatPrice(points.discountFor(redeemablePoints))}"
+                                                } else {
+                                                    "Use $redeemablePoints points for ${formatPrice(points.discountFor(redeemablePoints))} off"
+                                                }
+                                            )
+                                        }
+                                    } else {
+                                        Text(
+                                            if (isArabic) "تقدري تستخدمي النقاط من ${points.minPointsToRedeem} نقطة."
+                                            else "Points can be used from ${points.minPointsToRedeem} points.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     item {

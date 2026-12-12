@@ -2,26 +2,15 @@ package com.example.feature.beautyprofile.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.example.feature.beautyprofile.domain.model.BeautyProfile
 
+/**
+ * No longer read or written: the quiz keeps the profile on the server. The table stays so the
+ * database schema, and with it the shopper's local cart, survives the app update.
+ */
 @Entity(tableName = "beauty_profile")
 data class BeautyProfileEntity(
-    @PrimaryKey val id: Int = 1, // Single profile record
+    @PrimaryKey val id: Int = 1,
     val skinType: String,
     val concerns: List<String>,
     val favoriteIngredients: List<String>
-) {
-    fun toDomain(): BeautyProfile = BeautyProfile(
-        skinType = skinType,
-        concerns = concerns,
-        favoriteIngredients = favoriteIngredients
-    )
-
-    companion object {
-        fun fromDomain(profile: BeautyProfile): BeautyProfileEntity = BeautyProfileEntity(
-            skinType = profile.skinType,
-            concerns = profile.concerns,
-            favoriteIngredients = profile.favoriteIngredients
-        )
-    }
-}
+)

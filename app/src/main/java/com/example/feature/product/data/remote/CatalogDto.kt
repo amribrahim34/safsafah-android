@@ -2,24 +2,8 @@ package com.example.feature.product.data.remote
 
 import com.example.feature.product.domain.model.AppSettings
 import com.example.feature.product.domain.model.FilterOption
-import com.example.feature.product.domain.model.HomeContent
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
-
-@JsonClass(generateAdapter = true)
-data class HomeDto(
-    val categories: List<CategoryDto> = emptyList(),
-    val brands: List<BrandDto> = emptyList(),
-    val featuredProducts: List<ProductDto> = emptyList(),
-    val newArrivals: List<ProductDto> = emptyList()
-) {
-    fun toDomain(): HomeContent = HomeContent(
-        categories = categories.map { it.toDomain() },
-        brands = brands.map { it.toDomain() },
-        featuredProducts = featuredProducts.map { it.toDomain() },
-        newArrivals = newArrivals.map { it.toDomain() }
-    )
-}
 
 @JsonClass(generateAdapter = true)
 data class SettingsDto(

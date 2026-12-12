@@ -13,7 +13,4 @@ interface BeautyProfileApi {
 
     @POST("beauty-profile")
     suspend fun storeProfile(@Body request: StoreBeautyProfileDto): DataEnvelope<BeautyProfileDto>
-
-    @GET("beauty-questionnaire")
-    suspend fun getQuestionnaire(): DataEnvelope<BeautyQuestionnaireDto>
 }

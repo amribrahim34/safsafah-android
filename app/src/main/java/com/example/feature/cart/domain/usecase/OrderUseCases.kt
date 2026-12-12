@@ -10,6 +10,8 @@ class PlaceOrderUseCase(private val repository: OrderRepository) {
         repository.placeOrder(info, items)
 
     suspend fun applyPromo(code: String, items: List<CartItem>) = repository.applyPromo(code, items)
+
+    suspend fun points() = repository.getPoints()
 }
 
 class GetOrdersUseCase(private val repository: OrderRepository) {

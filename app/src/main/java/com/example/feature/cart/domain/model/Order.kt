@@ -12,6 +12,8 @@ data class Order(
     val subtotal: Double,
     val shipping: Double,
     val discount: Double,
+    val pointsRedeemed: Int = 0,
+    val pointsDiscount: Double = 0.0,
     val status: String,
     val createdAt: String,
     val lines: List<OrderLine> = emptyList()

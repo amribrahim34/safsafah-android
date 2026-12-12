@@ -2,7 +2,6 @@ package com.example
 
 import com.example.feature.auth.data.remote.AuthApi
 import com.example.feature.auth.data.remote.GoogleLoginRequestDto
-import com.example.feature.beautyprofile.data.remote.BeautyProfileApi
 import com.example.feature.giftwheel.GiftWheelApi
 import com.example.feature.giftwheel.SpinRequestDto
 import com.example.feature.product.data.remote.ProductApi
@@ -17,7 +16,6 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
@@ -126,19 +124,5 @@ class ApiContractTest {
             ),
             requested
         )
-    }
-
-    @Test
-    fun `questionnaire reads hair groups and copes when they are missing`() = runBlocking {
-        val withHair = """{"data":{"skinTypes":[{"id":1,"nameEn":"Oily"}],"skinConcerns":[],
-            "hairTypes":[{"id":31,"nameEn":"Curly hair"}],"hairConcerns":[],"activeIngredients":[]}}"""
-        val withoutHair = """{"data":{"skinTypes":[{"id":1,"nameEn":"Oily"}],"skinConcerns":[],"activeIngredients":[]}}"""
-
-        val split = api(BeautyProfileApi::class.java, withHair).getQuestionnaire().data
-        val old = api(BeautyProfileApi::class.java, withoutHair).getQuestionnaire().data
-
-        assertEquals(31, split.hairTypes.single().id)
-        assertTrue(old.hairTypes.isEmpty())
-        assertEquals(1, old.skinTypes.single().id)
     }
 }

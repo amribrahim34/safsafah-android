@@ -16,6 +16,36 @@ data class ProductQuery(
     val onSale: Boolean = false
 )
 
+/** What the shopper picked in the filter sheet; ids are the backend's. */
+data class CatalogFilters(
+    val categoryIds: Set<Int> = emptySet(),
+    val brandIds: Set<Int> = emptySet(),
+    val skinTypeIds: Set<Int> = emptySet(),
+    val concernIds: Set<Int> = emptySet(),
+    val minPrice: Int? = null,
+    val maxPrice: Int? = null,
+    val onSale: Boolean = false,
+    val recommended: Boolean = false
+) {
+    val count: Int
+        get() = categoryIds.size + brandIds.size + skinTypeIds.size + concernIds.size +
+            listOf(minPrice != null || maxPrice != null, onSale, recommended).count { it }
+
+    fun toQuery(page: Int, limit: Int, search: String?) = ProductQuery(
+        page = page,
+        limit = limit,
+        searchQuery = search,
+        categoryIds = categoryIds.toList(),
+        brandIds = brandIds.toList(),
+        skinTypeIds = skinTypeIds.toList(),
+        skinConcernIds = concernIds.toList(),
+        minPrice = minPrice?.toDouble(),
+        maxPrice = maxPrice?.toDouble(),
+        recommended = recommended,
+        onSale = onSale
+    )
+}
+
 /** A single page of products plus pagination metadata. */
 data class ProductPage(
     val products: List<Product>,

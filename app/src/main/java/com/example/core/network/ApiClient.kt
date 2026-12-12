@@ -5,6 +5,7 @@ import com.example.core.session.SessionManager
 import com.example.feature.auth.data.remote.AuthApi
 import com.example.feature.beautyprofile.data.remote.BeautyProfileApi
 import com.example.feature.cart.data.remote.OrderApi
+import com.example.feature.collaborator.CollaboratorApi
 import com.example.feature.giftwheel.GiftWheelApi
 import com.example.feature.product.data.remote.ProductApi
 import com.example.feature.product.data.remote.WishlistApi
@@ -56,4 +57,5 @@ class ApiClient(sessionManager: SessionManager) {
     val orderApi: OrderApi = retrofit.create(OrderApi::class.java)
     val beautyProfileApi: BeautyProfileApi = retrofit.create(BeautyProfileApi::class.java)
     val giftWheelApi: GiftWheelApi = retrofit.create(GiftWheelApi::class.java)
+    val collaboratorApi: CollaboratorApi = retrofit.create(CollaboratorApi::class.java)
 }
