@@ -14,8 +14,14 @@ interface FavoriteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addFavorite(favorite: FavoriteEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addFavorites(favorites: List<FavoriteEntity>)
+
     @Query("DELETE FROM favorites WHERE productId = :productId")
     suspend fun removeFavorite(productId: String)
+
+    @Query("DELETE FROM favorites")
+    suspend fun clearAll()
 
     @Query("SELECT EXISTS(SELECT 1 FROM favorites WHERE productId = :productId LIMIT 1)")
     fun isFavorite(productId: String): Flow<Boolean>

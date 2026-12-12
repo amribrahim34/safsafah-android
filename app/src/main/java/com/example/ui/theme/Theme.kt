@@ -1,6 +1,5 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -30,12 +29,19 @@ private val LightColorScheme = lightColorScheme(
     onSurface = TextPrimary,
     error = Error,
     surfaceVariant = PrimaryLight,
-    onSurfaceVariant = Primary
+    onSurfaceVariant = Primary,
+    // Menus, dialogs and the cart drawer read these; left unset they come out Material's lavender.
+    surfaceContainerLowest = Surface,
+    surfaceContainerLow = Surface,
+    surfaceContainer = Surface,
+    surfaceContainerHigh = Surface,
+    surfaceContainerHighest = PrimaryLight
 )
 
 @Composable
 fun SafsafahTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    // The design, like the website, is light only: many colors are fixed and unreadable on dark.
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme

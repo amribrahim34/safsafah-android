@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -69,6 +70,8 @@ fun ProductGridScreen(
     ) -> Unit,
     onClearAllFilters: () -> Unit,
     onRemoveDiscountFilter: () -> Unit,
+    onLoadMore: () -> Unit = {},
+    onRetry: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showNoProfileDialog by remember { mutableStateOf(false) }
@@ -297,9 +300,9 @@ fun ProductGridScreen(
             
             Text(
                 text = if (isArabic) {
-                    "يُعرض ${uiState.products.size} من 6 منتجات"
+                    "يُعرض ${uiState.products.size} من ${uiState.totalProducts} منتج"
                 } else {
-                    "Showing ${uiState.products.size} of 6 products"
+                    "Showing ${uiState.products.size} of ${uiState.totalProducts} products"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
@@ -384,7 +387,7 @@ fun ProductGridScreen(
                                     uiState.filterSelectedConcerns
                                 )
                             },
-                            label = { Text(brand) },
+                            label = { Text(uiState.brands.firstOrNull { it.nameEn == brand }?.name(isArabic) ?: brand) },
                             trailingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.Close,
@@ -414,7 +417,7 @@ fun ProductGridScreen(
                                     uiState.filterSelectedConcerns
                                 )
                             },
-                            label = { Text(category) },
+                            label = { Text(uiState.categories.firstOrNull { it.nameEn == category }?.name(isArabic) ?: category) },
                             trailingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.Close,
@@ -467,11 +470,17 @@ fun ProductGridScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = if (isArabic) "لم نجد أي منتجات تطابق بحثكِ." else "No products found matching your search.",
+                        text = uiState.error
+                            ?: if (isArabic) "لم نجد أي منتجات تطابق بحثكِ." else "No products found matching your search.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = TextSecondary,
                         textAlign = TextAlign.Center
                     )
+                    if (uiState.error != null) {
+                        TextButton(onClick = onRetry) {
+                            Text(if (isArabic) "إعادة المحاولة" else "Retry", color = Primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         } else {
@@ -485,7 +494,10 @@ fun ProductGridScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(uiState.products, key = { it.id }) { product ->
+                itemsIndexed(uiState.products, key = { _, p -> p.id }) { index, product ->
+                    if (index == uiState.products.lastIndex) {
+                        LaunchedEffect(uiState.products.size) { onLoadMore() }
+                    }
                     ProductCard(
                         product = product,
                         isArabic = isArabic,
@@ -563,8 +575,8 @@ fun ProductCard(
     onFavoriteClick: () -> Unit,
     onAddToCartClick: () -> Unit
 ) {
-    val hasDiscount = product.id == "1" || product.id == "3" || product.id == "5"
-    val isRecommended = product.rating >= 4.7
+    val hasDiscount = product.hasDiscount
+    val isRecommended = product.isRecommended
     
     val borderColor = when {
         hasDiscount -> Color(0xFFD35E4E) // Coral Red for discounts
@@ -657,7 +669,16 @@ fun ProductCard(
                         horizontalArrangement = if (isArabic) Arrangement.End else Arrangement.Start,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (isArabic) {
+                        if (!product.inStock) {
+                            Text(
+                                text = if (isArabic) "غير متوفر حالياً" else "Out of stock",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.Bold
+                            )
+                        } else if (product.reviewsCount == 0) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                        } else if (isArabic) {
                             if (product.reviewsCount > 0) {
                                 Text(
                                     text = "(${product.reviewsCount})",
@@ -762,12 +783,7 @@ fun ProductCard(
                                     color = Primary
                                 )
                                 if (hasDiscount) {
-                                    val originalPrice = when (product.id) {
-                                        "1" -> 1118.0
-                                        "3" -> 1562.0
-                                        "5" -> 965.0
-                                        else -> product.price
-                                    }
+                                    val originalPrice = product.originalPrice
                                     Text(
                                         text = formatPrice(originalPrice),
                                         style = MaterialTheme.typography.labelSmall.copy(
@@ -788,12 +804,7 @@ fun ProductCard(
                                     color = Primary
                                 )
                                 if (hasDiscount) {
-                                    val originalPrice = when (product.id) {
-                                        "1" -> 1118.0
-                                        "3" -> 1562.0
-                                        "5" -> 965.0
-                                        else -> product.price
-                                    }
+                                    val originalPrice = product.originalPrice
                                     Text(
                                         text = formatPrice(originalPrice),
                                         style = MaterialTheme.typography.labelSmall.copy(
@@ -853,10 +864,7 @@ fun ProductCard(
 
             // Badges overlay top-left
             if (hasDiscount) {
-                val discountText = when (product.id) {
-                    "3" -> "-20%"
-                    else -> "-15%"
-                }
+                val discountText = "\u200E-${product.discountPercentage ?: 0}%"
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -1025,7 +1033,7 @@ fun ProductDetailsScreen(
                             color = Primary
                         )
 
-                        Row(
+                        if (product.reviewsCount > 0) Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -1051,9 +1059,9 @@ fun ProductDetailsScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Skin Suitability Badges
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (product.skinType(isArabic).isNotEmpty()) {
                             AssistChip(
@@ -1150,6 +1158,7 @@ fun ProductDetailsScreen(
                 ) {
                     Button(
                         onClick = onAddToCart,
+                        enabled = product.inStock,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
@@ -1160,7 +1169,11 @@ fun ProductDetailsScreen(
                         Icon(imageVector = Icons.Default.ShoppingCart, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.add_to_cart),
+                            text = if (product.inStock) {
+                                stringResource(R.string.add_to_cart)
+                            } else {
+                                if (isArabic) "غير متوفر حالياً" else "Out of stock"
+                            },
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp
                         )

@@ -6,19 +6,30 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.SafsafahApplication
+import com.example.core.Analytics
+import com.example.core.network.toUserMessage
+import com.example.core.session.SessionManager
 import com.example.feature.beautyprofile.domain.model.BeautyProfile
 import com.example.feature.beautyprofile.domain.repository.BeautyProfileRepository
 import com.example.feature.product.domain.model.Brand
 import com.example.feature.product.domain.model.Category
+import com.example.feature.product.domain.model.FilterOption
+import com.example.feature.product.domain.model.FilterOptions
 import com.example.feature.product.domain.model.Product
+import com.example.feature.product.domain.model.ProductQuery
 import com.example.feature.product.domain.repository.ProductRepository
-import com.example.feature.product.domain.usecase.GetProductsUseCase
 import com.example.feature.product.domain.usecase.GetProductDetailsUseCase
+import com.example.feature.product.domain.usecase.GetProductsUseCase
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 data class ProductUiState(
@@ -34,7 +45,21 @@ data class ProductUiState(
     val userBeautyProfile: BeautyProfile = BeautyProfile(),
     val isLoading: Boolean = false,
     val error: String? = null,
-    
+    val totalProducts: Int = 0,
+    val page: Int = 1,
+    val hasNextPage: Boolean = false,
+    val isLoadingMore: Boolean = false,
+
+    // Home screen sections:
+    val newArrivals: List<Product> = emptyList(),
+    val bestSellers: List<Product> = emptyList(),
+    val offers: List<Product> = emptyList(),
+    val spotlight: List<Product> = emptyList(),
+    val sunCare: List<Product> = emptyList(),
+    val isHomeLoading: Boolean = true,
+    val homeError: String? = null,
+    val detailError: String? = null,
+
     // Custom Filter Sheet state:
     val filterSearchQuery: String = "",
     val filterSelectedBrands: Set<String> = emptySet(),
@@ -64,152 +89,208 @@ class ProductViewModel(
     private val getProductsUseCase: GetProductsUseCase,
     private val getProductDetailsUseCase: GetProductDetailsUseCase,
     private val productRepository: ProductRepository,
-    private val beautyProfileRepository: BeautyProfileRepository
+    private val beautyProfileRepository: BeautyProfileRepository,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProductUiState())
     val uiState: StateFlow<ProductUiState> = _uiState.asStateFlow()
 
+    /** Server-provided filter options (with IDs), used to translate UI selections. */
+    private var filterOptions = FilterOptions()
+
+    private var loadJob: Job? = null
+
     init {
-        loadCategoriesAndBrands()
+        refresh()
         observeFavoritesAndProfile()
+        observeSession()
+    }
+
+    /** (Re)loads everything, also used by the retry button. */
+    fun refresh() {
+        viewModelScope.launch {
+            productRepository.getFilterOptions().onSuccess { options ->
+                filterOptions = options
+                _uiState.update { it.copy(categories = options.categories, brands = options.brands) }
+                loadHomeSections()
+            }
+        }
+        loadHome()
         loadProducts()
     }
 
-    private fun loadCategoriesAndBrands() {
+    private fun loadHome() {
+        _uiState.update { it.copy(isHomeLoading = true, homeError = null) }
         viewModelScope.launch {
-            productRepository.getCategories().onSuccess { cats ->
-                _uiState.value = _uiState.value.copy(categories = cats)
+            productRepository.getHome()
+                .onSuccess { home ->
+                    _uiState.update {
+                        it.copy(newArrivals = home.newArrivals, bestSellers = home.featuredProducts, isHomeLoading = false)
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isHomeLoading = false, homeError = err.toUserMessage()) }
+                }
+        }
+    }
+
+    private fun loadHomeSections() {
+        fun section(query: ProductQuery, apply: (ProductUiState, List<Product>) -> ProductUiState) {
+            viewModelScope.launch {
+                getProductsUseCase(query).onSuccess { page -> _uiState.update { apply(it, page.products) } }
             }
-            productRepository.getBrands().onSuccess { brs ->
-                _uiState.value = _uiState.value.copy(brands = brs)
+        }
+        section(ProductQuery(limit = 10, onSale = true)) { state, products -> state.copy(offers = products) }
+        filterOptions.brands.firstOrNull { it.nameEn.equals(SPOTLIGHT_BRAND, true) }?.let { brand ->
+            section(ProductQuery(limit = 10, brandIds = listOf(brand.id))) { state, products ->
+                state.copy(spotlight = products)
+            }
+        }
+        filterOptions.categories.firstOrNull { it.nameEn.equals("Sunscreen", true) }?.let { category ->
+            section(ProductQuery(limit = 10, categoryIds = listOf(category.id))) { state, products ->
+                state.copy(sunCare = products)
             }
         }
     }
 
     private fun observeFavoritesAndProfile() {
         viewModelScope.launch {
-            // Combine favorites flow and beauty profile flow to keep state updated
             combine(
                 productRepository.getFavorites(),
                 beautyProfileRepository.getBeautyProfile()
-            ) { favs, profile ->
-                Pair(favs, profile)
-            }.collectLatest { (favs, profile) ->
-                _uiState.value = _uiState.value.copy(
-                    favorites = favs,
-                    userBeautyProfile = profile
-                )
-                // If skin match is active, we should re-filter products
-                if (_uiState.value.isSkinMatchActive) {
-                    loadProducts()
+            ) { favs, profile -> favs to profile }
+                .collectLatest { (favs, profile) ->
+                    _uiState.value = _uiState.value.copy(favorites = favs, userBeautyProfile = profile)
                 }
-            }
         }
     }
 
-    fun loadProducts() {
-        _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+    private fun observeSession() {
         viewModelScope.launch {
-            getProductsUseCase(
-                category = _uiState.value.selectedCategory,
-                brand = _uiState.value.selectedBrand,
-                search = _uiState.value.searchQuery
-            ).onSuccess { list ->
-                // Apply all filters locally
-                var finalProducts = list
-                val state = _uiState.value
-
-                // 1. Filter by search query from filter menu
-                if (state.filterSearchQuery.isNotEmpty()) {
-                    finalProducts = finalProducts.filter {
-                        it.nameEn.contains(state.filterSearchQuery, ignoreCase = true) ||
-                        it.nameAr.contains(state.filterSearchQuery, ignoreCase = true) ||
-                        it.brandEn.contains(state.filterSearchQuery, ignoreCase = true) ||
-                        it.brandAr.contains(state.filterSearchQuery, ignoreCase = true)
-                    }
+            // drop(1): ignore the initial emission already reflected at construction.
+            sessionManager.authState.drop(1).collectLatest { state ->
+                if (state.isLoggedIn) {
+                    productRepository.syncWishlist()
+                } else {
+                    productRepository.clearFavorites()
                 }
-
-                // 2. Filter by selected brands
-                if (state.filterSelectedBrands.isNotEmpty()) {
-                    finalProducts = finalProducts.filter {
-                        state.filterSelectedBrands.contains(it.brandEn) || state.filterSelectedBrands.contains(it.brandAr)
-                    }
-                }
-
-                // 3. Filter by selected categories
-                if (state.filterSelectedCategories.isNotEmpty()) {
-                    finalProducts = finalProducts.filter {
-                        state.filterSelectedCategories.contains(it.categoryEn) || state.filterSelectedCategories.contains(it.categoryAr)
-                    }
-                }
-
-                // 4. Filter by price range
-                finalProducts = finalProducts.filter {
-                    it.price >= state.filterMinPrice && it.price <= state.filterMaxPrice
-                }
-
-                // 5. Filter discounts only
-                if (state.filterDiscountsOnly) {
-                    // Let's simulate: products with odd IDs or prices ending in 0/50 have discounts
-                    finalProducts = finalProducts.filter {
-                        it.id.toIntOrNull()?.let { idNum -> idNum % 2 == 1 } ?: true
-                    }
-                }
-
-                // 6. Filter recommended only
-                if (state.filterRecommendedOnly) {
-                    finalProducts = finalProducts.filter {
-                        it.rating >= 4.7
-                    }
-                }
-
-                // 7. Filter skin types
-                if (state.filterSelectedSkinTypes.isNotEmpty()) {
-                    finalProducts = finalProducts.filter { prod ->
-                        state.filterSelectedSkinTypes.any { skinType ->
-                            prod.skinTypeEn.contains(skinType, ignoreCase = true) ||
-                            prod.skinTypeAr.contains(skinType, ignoreCase = true) ||
-                            skinType.contains(prod.skinTypeEn, ignoreCase = true) ||
-                            prod.skinTypeEn.contains("All", ignoreCase = true)
-                        }
-                    }
-                }
-
-                // 8. Filter skin concerns
-                if (state.filterSelectedConcerns.isNotEmpty()) {
-                    finalProducts = finalProducts.filter { prod ->
-                        state.filterSelectedConcerns.any { concern ->
-                            prod.skinConcernEn.contains(concern, ignoreCase = true) ||
-                            prod.skinConcernAr.contains(concern, ignoreCase = true) ||
-                            concern.contains(prod.skinConcernEn, ignoreCase = true)
-                        }
-                    }
-                }
-
-                // Apply local skin matching logic if active
-                if (state.isSkinMatchActive && state.userBeautyProfile.isComplete()) {
-                    val profile = state.userBeautyProfile
-                    finalProducts = finalProducts.filter { product ->
-                        val matchesType = product.skinTypeEn.contains("All", ignoreCase = true) ||
-                                product.skinTypeEn.contains(profile.skinType, ignoreCase = true) ||
-                                profile.skinType.contains(product.skinTypeEn, ignoreCase = true)
-                        matchesType
-                    }
-                }
-
-                _uiState.value = _uiState.value.copy(
-                    products = finalProducts,
-                    isLoading = false
-                )
-            }.onFailure { err ->
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    error = err.localizedMessage ?: "Failed to load products"
-                )
+                loadProducts()
             }
         }
     }
+
+    fun loadProducts(debounceMs: Long = 0) {
+        loadJob?.cancel()
+        _uiState.update { it.copy(isLoading = true, isLoadingMore = false, error = null) }
+        loadJob = viewModelScope.launch {
+            delay(debounceMs)
+            val query = buildQuery(page = 1)
+            query.searchQuery?.let(Analytics::search)
+            getProductsUseCase(query)
+                .onSuccess { result ->
+                    _uiState.update {
+                        it.copy(
+                            products = result.products,
+                            page = 1,
+                            hasNextPage = result.hasNextPage,
+                            totalProducts = result.total,
+                            isLoading = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    if (err is CancellationException) throw err
+                    _uiState.update {
+                        it.copy(products = emptyList(), totalProducts = 0, isLoading = false, error = err.toUserMessage())
+                    }
+                }
+        }
+    }
+
+    fun loadMore() {
+        val state = _uiState.value
+        if (state.isLoading || state.isLoadingMore || !state.hasNextPage) return
+        _uiState.update { it.copy(isLoadingMore = true) }
+        loadJob = viewModelScope.launch {
+            val next = state.page + 1
+            getProductsUseCase(buildQuery(page = next))
+                .onSuccess { result ->
+                    _uiState.update {
+                        it.copy(
+                            products = (it.products + result.products).distinctBy { p -> p.id },
+                            page = next,
+                            hasNextPage = result.hasNextPage,
+                            isLoadingMore = false
+                        )
+                    }
+                }
+                .onFailure { _uiState.update { it.copy(isLoadingMore = false) } }
+        }
+    }
+
+    /** Opens the catalog narrowed to one category, one brand or discounted products. */
+    fun showOnly(category: String? = null, brand: String? = null, saleOnly: Boolean = false) {
+        _uiState.update {
+            it.copy(
+                searchQuery = "",
+                filterSearchQuery = "",
+                filterSelectedCategories = setOfNotNull(category),
+                filterSelectedBrands = setOfNotNull(brand),
+                filterDiscountsOnly = saleOnly,
+                filterRecommendedOnly = false,
+                filterSelectedSkinTypes = emptySet(),
+                filterSelectedConcerns = emptySet(),
+                filterMinPrice = 0f,
+                filterMaxPrice = 5000f
+            )
+        }
+        loadProducts()
+    }
+
+    /** Builds the server-side query from the current selection + filter sheet state. */
+    private fun buildQuery(page: Int): ProductQuery {
+        val state = _uiState.value
+
+        val categoryIds = (state.filterSelectedCategories + listOfNotNull(state.selectedCategory))
+            .let { namesToIds(it, filterOptions.categories.map { c -> Triple(c.id, c.nameAr, c.nameEn) }) }
+        val brandIds = (state.filterSelectedBrands + listOfNotNull(state.selectedBrand))
+            .let { namesToIds(it, filterOptions.brands.map { b -> Triple(b.id, b.nameAr, b.nameEn) }) }
+        val skinTypeIds = optionNamesToIds(state.filterSelectedSkinTypes, filterOptions.skinTypes)
+        val concernIds = optionNamesToIds(state.filterSelectedConcerns, filterOptions.skinConcerns)
+
+        val search = state.filterSearchQuery.ifBlank { state.searchQuery }.ifBlank { null }
+        val recommended = state.filterRecommendedOnly ||
+            (state.isSkinMatchActive && state.userBeautyProfile.isComplete())
+
+        return ProductQuery(
+            page = page,
+            limit = 20,
+            searchQuery = search,
+            categoryIds = categoryIds,
+            brandIds = brandIds,
+            skinTypeIds = skinTypeIds,
+            skinConcernIds = concernIds,
+            minPrice = state.filterMinPrice.takeIf { it > 0f }?.toDouble(),
+            maxPrice = state.filterMaxPrice.takeIf { it < 5000f }?.toDouble(),
+            recommended = recommended,
+            onSale = state.filterDiscountsOnly
+        )
+    }
+
+    /** Maps a set of brand/category names (Arabic or English) to their backend IDs. */
+    private fun namesToIds(names: Collection<String>, options: List<Triple<Int, String, String>>): List<Int> =
+        options.filter { (_, ar, en) -> names.any { it.equals(ar, true) || it.equals(en, true) } }
+            .map { it.first }
+
+    /** Maps filter-option names with a tolerant contains-match (e.g. "Oily" -> "Oily Skin"). */
+    private fun optionNamesToIds(names: Collection<String>, options: List<FilterOption>): List<Int> =
+        options.filter { option ->
+            names.any { name ->
+                option.nameEn.contains(name, true) || name.contains(option.nameEn, true) ||
+                    option.nameAr.contains(name, true) || name.contains(option.nameAr, true)
+            }
+        }.map { it.id }
 
     fun updateFilters(
         search: String,
@@ -268,33 +349,28 @@ class ProductViewModel(
 
     fun updateSearchQuery(query: String) {
         _uiState.value = _uiState.value.copy(searchQuery = query)
-        loadProducts()
+        loadProducts(debounceMs = 350)
     }
 
     fun toggleSkinMatch() {
-        val nextState = !_uiState.value.isSkinMatchActive
-        _uiState.value = _uiState.value.copy(isSkinMatchActive = nextState)
+        _uiState.value = _uiState.value.copy(isSkinMatchActive = !_uiState.value.isSkinMatchActive)
         loadProducts()
     }
 
     fun selectProduct(productId: String?) {
         if (productId == null) {
             _uiState.value = _uiState.value.copy(selectedProduct = null)
-        } else {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            viewModelScope.launch {
-                getProductDetailsUseCase(productId).onSuccess { details ->
-                    _uiState.value = _uiState.value.copy(
-                        selectedProduct = details,
-                        isLoading = false
-                    )
-                }.onFailure { err ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        error = err.localizedMessage
-                    )
+            return
+        }
+        _uiState.update { it.copy(detailError = null) }
+        viewModelScope.launch {
+            getProductDetailsUseCase(productId)
+                .onSuccess { details ->
+                    _uiState.update { it.copy(selectedProduct = details) }
                 }
-            }
+                .onFailure { err ->
+                    _uiState.update { it.copy(detailError = err.toUserMessage()) }
+                }
         }
     }
 
@@ -304,16 +380,18 @@ class ProductViewModel(
             if (isFav) {
                 productRepository.removeFavorite(product.id)
             } else {
+                Analytics.addToWishlist(product.toAnalyticsItem())
                 productRepository.addFavorite(product)
             }
         }
     }
 
-    fun isProductFavorite(productId: String): Boolean {
-        return _uiState.value.favorites.any { it.id == productId }
-    }
+    fun isProductFavorite(productId: String): Boolean =
+        _uiState.value.favorites.any { it.id == productId }
 
     companion object {
+        private const val SPOTLIGHT_BRAND = "Some By Mi"
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as SafsafahApplication
@@ -321,7 +399,8 @@ class ProductViewModel(
                     getProductsUseCase = application.container.getProductsUseCase,
                     getProductDetailsUseCase = application.container.getProductDetailsUseCase,
                     productRepository = application.container.productRepository,
-                    beautyProfileRepository = application.container.beautyProfileRepository
+                    beautyProfileRepository = application.container.beautyProfileRepository,
+                    sessionManager = application.container.sessionManager
                 )
             }
         }

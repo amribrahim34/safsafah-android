@@ -1,27 +1,54 @@
 package com.example.feature.product.data.remote
 
+import com.example.core.network.DataEnvelope
+import com.example.core.network.PaginatedEnvelope
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+/**
+ * Public catalog endpoints under `/api/app` (products, home, filters, settings).
+ */
 interface ProductApi {
+
     @GET("products")
     suspend fun getProducts(
-        @Query("page") page: Int,
-        @Query("limit") limit: Int,
-        @Query("category") category: String? = null,
-        @Query("brand") brand: String? = null,
-        @Query("search") search: String? = null
-    ): List<ProductDto>
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 12,
+        @Query("searchQuery") searchQuery: String? = null,
+        @Query("categoryIds[]") categoryIds: List<Int>? = null,
+        @Query("brandIds[]") brandIds: List<Int>? = null,
+        @Query("skinTypeIds[]") skinTypeIds: List<Int>? = null,
+        @Query("skinConcernIds[]") skinConcernIds: List<Int>? = null,
+        @Query("activeIngredientIds[]") activeIngredientIds: List<Int>? = null,
+        @Query("minPrice") minPrice: Double? = null,
+        @Query("maxPrice") maxPrice: Double? = null,
+        // Sent as 1/null (Laravel's `boolean` rule rejects the strings "true"/"false").
+        @Query("recommended") recommended: Int? = null,
+        @Query("sale") sale: Int? = null
+    ): PaginatedEnvelope<ProductDto>
 
     @GET("products/{id}")
-    suspend fun getProductDetails(
-        @Path("id") id: String
-    ): ProductDto
+    suspend fun getProductDetails(@Path("id") id: String): DataEnvelope<ProductDto>
 
-    @GET("brands")
-    suspend fun getBrands(): List<BrandDto>
+    @GET("home")
+    suspend fun getHome(): DataEnvelope<HomeDto>
 
-    @GET("categories")
-    suspend fun getCategories(): List<CategoryDto>
+    @GET("settings")
+    suspend fun getSettings(): DataEnvelope<SettingsDto>
+
+    @GET("filters/categories")
+    suspend fun getCategories(): DataEnvelope<List<CategoryDto>>
+
+    @GET("filters/brands")
+    suspend fun getBrands(): DataEnvelope<List<BrandDto>>
+
+    @GET("filters/skin-types")
+    suspend fun getSkinTypes(): DataEnvelope<List<SkinAttributeDto>>
+
+    @GET("filters/skin-concerns")
+    suspend fun getSkinConcerns(): DataEnvelope<List<SkinAttributeDto>>
+
+    @GET("filters/active-ingredients")
+    suspend fun getActiveIngredients(): DataEnvelope<List<NamedRefDto>>
 }

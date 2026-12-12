@@ -1,61 +1,119 @@
 package com.example.feature.product.data.remote
 
+import com.example.feature.product.domain.model.Brand
+import com.example.feature.product.domain.model.Category
+import com.example.feature.product.domain.model.FilterOption
 import com.example.feature.product.domain.model.Product
-import kotlinx.serialization.Serializable
+import com.squareup.moshi.JsonClass
+import kotlin.math.roundToInt
 
-@Serializable
+@JsonClass(generateAdapter = true)
 data class ProductDto(
-    val id: String,
-    val nameAr: String,
-    val nameEn: String,
-    val brandAr: String,
-    val brandEn: String,
-    val categoryAr: String,
-    val categoryEn: String,
-    val price: Double,
-    val rating: Double,
-    val reviewsCount: Int,
-    val skinTypeAr: String,
-    val skinTypeEn: String,
-    val skinConcernAr: String,
-    val skinConcernEn: String,
-    val imageUrl: String,
-    val descriptionAr: String,
-    val descriptionEn: String,
-    val ingredients: List<String> = emptyList()
+    val id: Int,
+    val nameAr: String? = null,
+    val nameEn: String? = null,
+    val descriptionAr: String? = null,
+    val descriptionEn: String? = null,
+    val categories: List<CategoryDto> = emptyList(),
+    val brand: BrandDto? = null,
+    val activeIngredients: List<NamedRefDto> = emptyList(),
+    val skinTypes: List<NamedRefDto> = emptyList(),
+    val skinConcerns: List<NamedRefDto> = emptyList(),
+    val brandId: Int? = null,
+    val price: Double = 0.0,
+    val originalPrice: Double? = null,
+    val discountPercentage: Double? = null,
+    val inStock: Boolean = true,
+    val finalPrice: Double? = null,
+    val image: String? = null,
+    val sku: String? = null,
+    val rating: Double = 0.0,
+    val isInWishlist: Boolean = false,
+    val isRecommended: Boolean = false,
+    val ratingCount: Int = 0
 ) {
-    fun toDomain(): Product = Product(
+    fun toDomain(): Product {
+        val effectivePrice = finalPrice ?: price
+        return Product(
+            id = id.toString(),
+            nameAr = nameAr.orEmpty(),
+            nameEn = nameEn.orEmpty(),
+            brandAr = brand?.nameAr.orEmpty(),
+            brandEn = brand?.nameEn.orEmpty(),
+            categoryAr = categories.firstOrNull()?.nameAr.orEmpty(),
+            categoryEn = categories.firstOrNull()?.nameEn.orEmpty(),
+            price = effectivePrice,
+            rating = rating,
+            reviewsCount = ratingCount,
+            skinTypeAr = skinTypes.joinToString(" · ") { it.nameAr.orEmpty() },
+            skinTypeEn = skinTypes.joinToString(" · ") { it.nameEn.orEmpty() },
+            skinConcernAr = skinConcerns.joinToString(" · ") { it.nameAr.orEmpty() },
+            skinConcernEn = skinConcerns.joinToString(" · ") { it.nameEn.orEmpty() },
+            imageUrl = image.orEmpty(),
+            descriptionAr = descriptionAr.stripHtml(),
+            descriptionEn = descriptionEn.stripHtml(),
+            ingredients = activeIngredients.mapNotNull { it.nameEn ?: it.nameAr },
+            brandId = brandId ?: brand?.id,
+            categoryIds = categories.map { it.id },
+            originalPrice = originalPrice ?: effectivePrice,
+            discountPercentage = discountPercentage?.roundToInt(),
+            inStock = inStock,
+            isRecommended = isRecommended,
+            isInWishlist = isInWishlist
+        )
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class CategoryDto(
+    val id: Int = 0,
+    val nameAr: String? = null,
+    val nameEn: String? = null,
+    val image: String? = null,
+    val children: List<CategoryDto> = emptyList()
+) {
+    fun toDomain(): Category = Category(
         id = id,
-        nameAr = nameAr,
-        nameEn = nameEn,
-        brandAr = brandAr,
-        brandEn = brandEn,
-        categoryAr = categoryAr,
-        categoryEn = categoryEn,
-        price = price,
-        rating = rating,
-        reviewsCount = reviewsCount,
-        skinTypeAr = skinTypeAr,
-        skinTypeEn = skinTypeEn,
-        skinConcernAr = skinConcernAr,
-        skinConcernEn = skinConcernEn,
-        imageUrl = imageUrl,
-        descriptionAr = descriptionAr,
-        descriptionEn = descriptionEn,
-        ingredients = ingredients
+        nameAr = nameAr.orEmpty(),
+        nameEn = nameEn.orEmpty(),
+        imageUrl = image.orEmpty()
     )
 }
 
-@Serializable
+@JsonClass(generateAdapter = true)
 data class BrandDto(
-    val nameAr: String,
-    val nameEn: String,
-    val logoUrl: String
-)
+    val id: Int = 0,
+    val nameAr: String? = null,
+    val nameEn: String? = null,
+    val logo: String? = null
+) {
+    fun toDomain(): Brand = Brand(
+        id = id,
+        nameAr = nameAr.orEmpty(),
+        nameEn = nameEn.orEmpty(),
+        logoUrl = logo.orEmpty()
+    )
+}
 
-@Serializable
-data class CategoryDto(
-    val nameAr: String,
-    val nameEn: String,
-    val imageUrl: String
-)
+/** Bilingual id + name reference (App-namespace resources use camelCase keys). */
+@JsonClass(generateAdapter = true)
+data class NamedRefDto(
+    val id: Int = 0,
+    val nameAr: String? = null,
+    val nameEn: String? = null
+) {
+    fun toFilterOption(): FilterOption = FilterOption(id, nameAr.orEmpty(), nameEn.orEmpty())
+}
+
+/** Strips HTML tags / common entities from rich-text descriptions for plain display. */
+internal fun String?.stripHtml(): String {
+    if (this.isNullOrBlank()) return ""
+    return this
+        .replace(Regex("<[^>]*>"), " ")
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+}

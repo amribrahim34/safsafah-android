@@ -11,3 +11,7 @@ class GetBeautyProfileUseCase(private val repository: BeautyProfileRepository) {
 class SaveBeautyProfileUseCase(private val repository: BeautyProfileRepository) {
     suspend operator fun invoke(profile: BeautyProfile) = repository.saveBeautyProfile(profile)
 }
+
+class SyncBeautyProfileUseCase(private val repository: BeautyProfileRepository) {
+    suspend operator fun invoke() = repository.syncFromServer()
+}
