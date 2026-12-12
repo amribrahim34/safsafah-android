@@ -7,7 +7,8 @@ import com.example.feature.product.data.remote.ProductApi
 import com.example.feature.product.data.remote.WishlistApi
 import com.example.feature.product.domain.model.AppSettings
 import com.example.feature.product.domain.model.FilterOptions
-import com.example.feature.product.domain.model.HomeContent
+import com.example.feature.product.domain.model.Brand
+import com.example.feature.product.domain.model.Category
 import com.example.feature.product.domain.model.Product
 import com.example.feature.product.domain.model.ProductPage
 import com.example.feature.product.domain.model.ProductQuery
@@ -49,8 +50,20 @@ class ProductRepositoryImpl(
         productApi.getProductDetails(id).data.toDomain()
     }
 
-    override suspend fun getHome(): Result<HomeContent> = runCatching {
-        productApi.getHome().data.toDomain()
+    override suspend fun getNewArrivals(): Result<List<Product>> = runCatching {
+        productApi.getNewArrivals().data.map { it.toDomain() }
+    }
+
+    override suspend fun getBestSellers(): Result<List<Product>> = runCatching {
+        productApi.getBestSellers().data.map { it.toDomain() }
+    }
+
+    override suspend fun getHomeCategories(): Result<List<Category>> = runCatching {
+        productApi.getHomeCategories().data.map { it.toDomain() }
+    }
+
+    override suspend fun getHomeBrands(): Result<List<Brand>> = runCatching {
+        productApi.getHomeBrands().data.map { it.toDomain() }
     }
 
     override suspend fun getFilterOptions(): Result<FilterOptions> = runCatching {

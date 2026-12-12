@@ -22,10 +22,3 @@ data class BeautyProfileDto(
     val preferredIngredients: List<NamedRefDto> = emptyList(),
     val avoidedIngredients: List<NamedRefDto> = emptyList()
 )
-
-@JsonClass(generateAdapter = true)
-data class BeautyQuestionnaireDto(
-    val skinTypes: List<NamedRefDto> = emptyList(),
-    val skinConcerns: List<NamedRefDto> = emptyList(),
-    val activeIngredients: List<NamedRefDto> = emptyList()
-)

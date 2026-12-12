@@ -1,5 +1,8 @@
 package com.example.feature.auth.presentation
 
+import com.example.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -62,12 +65,10 @@ fun AuthScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(32.dp))
-        Text(
-            text = "SAFSAFAH",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = Primary,
-            letterSpacing = 2.sp
+        Image(
+            painterResource(R.drawable.logo_brand),
+            contentDescription = "SAFSAFAH",
+            modifier = Modifier.width(200.dp)
         )
         Spacer(Modifier.height(8.dp))
         Text(

@@ -1,0 +1,217 @@
+package com.example.feature.product.presentation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.core.AppLanguage
+import com.example.core.formatPrice
+import com.example.feature.product.domain.model.CatalogFilters
+import com.example.feature.product.domain.model.FilterOptions
+import com.example.ui.components.CardActions
+import com.example.ui.components.ProductCard
+import com.example.ui.theme.*
+
+/** One applied filter: its label and the filters left after removing it. */
+private data class Pill(val label: String, val without: CatalogFilters)
+
+private fun pills(filters: CatalogFilters, options: FilterOptions): List<Pill> {
+    val isArabic = AppLanguage.isArabic
+    val categories = options.categories.associate { it.id to it.name(isArabic) }
+    val brands = options.brands.associate { it.id to it.name(isArabic) }
+    val skinTypes = options.skinTypes.associate { it.id to it.name(isArabic) }
+    val concerns = options.skinConcerns.associate { it.id to it.name(isArabic) }
+    return buildList {
+        if (filters.onSale) add(Pill(AppLanguage.text("المخفضة فقط", "Discounted"), filters.copy(onSale = false)))
+        if (filters.recommended) add(Pill(AppLanguage.text("موصى بها", "Recommended"), filters.copy(recommended = false)))
+        filters.categoryIds.forEach {
+            add(Pill(categories[it] ?: "#$it", filters.copy(categoryIds = filters.categoryIds - it)))
+        }
+        filters.brandIds.forEach { add(Pill(brands[it] ?: "#$it", filters.copy(brandIds = filters.brandIds - it))) }
+        filters.skinTypeIds.forEach {
+            add(Pill(skinTypes[it] ?: "#$it", filters.copy(skinTypeIds = filters.skinTypeIds - it)))
+        }
+        filters.concernIds.forEach {
+            add(Pill(concerns[it] ?: "#$it", filters.copy(concernIds = filters.concernIds - it)))
+        }
+        if (filters.minPrice != null || filters.maxPrice != null) {
+            val from = filters.minPrice?.let { formatPrice(it.toDouble()) }
+            val to = filters.maxPrice?.let { formatPrice(it.toDouble()) }
+            val label = when {
+                from != null && to != null -> "$from - $to"
+                from != null -> AppLanguage.text("من $from", "From $from")
+                else -> AppLanguage.text("حتى $to", "Up to $to")
+            }
+            add(Pill(label, filters.copy(minPrice = null, maxPrice = null)))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CatalogScreen(
+    uiState: ProductUiState,
+    isLoggedIn: Boolean,
+    actions: CardActions,
+    onSearchChanged: (String) -> Unit,
+    onFiltersChanged: (CatalogFilters) -> Unit,
+    onOpenQuiz: () -> Unit,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showFilters by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val gridState = rememberLazyGridState()
+    val favoriteIds = uiState.favorites.map { it.id }.toSet()
+    val filters = uiState.filters
+
+    // A new search or filter starts from the top of the results.
+    LaunchedEffect(filters, uiState.searchQuery) { gridState.scrollToItem(0) }
+
+    if (showFilters) {
+        FilterSheet(uiState.options, filters, isLoggedIn, onApply = onFiltersChanged, onDismiss = { showFilters = false })
+    }
+
+    Column(modifier.fillMaxSize().background(SectionBg)) {
+        Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                OutlinedTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = onSearchChanged,
+                    placeholder = { Text(AppLanguage.text("ابحث عن منتج أو ماركة", "Search products or brands")) },
+                    leadingIcon = { Icon(Icons.Default.Search, null, tint = Primary) },
+                    trailingIcon = if (uiState.searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { onSearchChanged(""); focus.clearFocus() }) {
+                                Icon(Icons.Default.Clear, AppLanguage.text("مسح البحث", "Clear search"))
+                            }
+                        }
+                    } else null,
+                    singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("search_input")
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { focus.clearFocus(); showFilters = true },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.height(44.dp).testTag("filters_button")
+                    ) {
+                        Text(
+                            AppLanguage.text("تصفية", "Filters") + if (filters.count > 0) " (${filters.count})" else "",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onOpenQuiz,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.height(44.dp).testTag("catalog_quiz_btn")
+                    ) { Text(AppLanguage.text("اختبار البشرة", "Skin quiz")) }
+                    Spacer(Modifier.weight(1f))
+                    if (!uiState.isLoading && uiState.error == null) {
+                        Text(
+                            AppLanguage.text("${uiState.totalProducts} منتج", "${uiState.totalProducts} products"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary,
+                            modifier = Modifier.testTag("result_count")
+                        )
+                    }
+                }
+                val applied = pills(filters, uiState.options)
+                if (applied.isNotEmpty()) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items(applied) { pill ->
+                            InputChip(
+                                selected = true,
+                                onClick = { onFiltersChanged(pill.without) },
+                                label = { Text(pill.label) },
+                                trailingIcon = {
+                                    Icon(Icons.Default.Close, AppLanguage.text("إزالة", "Remove"), Modifier.size(14.dp))
+                                }
+                            )
+                        }
+                        item {
+                            TextButton(onClick = { onFiltersChanged(CatalogFilters()) }) {
+                                Text(AppLanguage.text("مسح الكل", "Clear all"), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        when {
+            uiState.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            uiState.products.isEmpty() -> Column(
+                Modifier.fillMaxSize().padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    uiState.error ?: AppLanguage.text("لا توجد منتجات بهذا البحث أو الفلاتر.", "No products match."),
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(12.dp))
+                if (uiState.error != null) {
+                    Button(onClick = onRetry) { Text(AppLanguage.text("إعادة المحاولة", "Retry")) }
+                } else {
+                    Button(onClick = { onSearchChanged(""); onFiltersChanged(CatalogFilters()) }) {
+                        Text(AppLanguage.text("مسح البحث والفلاتر", "Clear search and filters"))
+                    }
+                }
+            }
+            else -> LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                state = gridState,
+                modifier = Modifier.fillMaxSize(),
+                // Room at the bottom so the gift button never covers the last cards' buttons.
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                itemsIndexed(uiState.products, key = { _, p -> p.id }) { index, product ->
+                    if (index == uiState.products.lastIndex) {
+                        LaunchedEffect(uiState.products.size) { onLoadMore() }
+                    }
+                    ProductCard(product, product.id in favoriteIds, actions)
+                }
+                if (uiState.isLoadingMore) {
+                    item(span = { GridItemSpan(2) }) {
+                        Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

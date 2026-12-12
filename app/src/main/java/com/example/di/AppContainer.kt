@@ -11,11 +11,6 @@ import com.example.feature.giftwheel.WonCodeStore
 import com.example.feature.auth.domain.usecase.LoginUseCase
 import com.example.feature.auth.domain.usecase.LogoutUseCase
 import com.example.feature.auth.domain.usecase.RegisterUseCase
-import com.example.feature.beautyprofile.data.repository.BeautyProfileRepositoryImpl
-import com.example.feature.beautyprofile.domain.repository.BeautyProfileRepository
-import com.example.feature.beautyprofile.domain.usecase.GetBeautyProfileUseCase
-import com.example.feature.beautyprofile.domain.usecase.SaveBeautyProfileUseCase
-import com.example.feature.beautyprofile.domain.usecase.SyncBeautyProfileUseCase
 import com.example.feature.cart.data.repository.CartRepositoryImpl
 import com.example.feature.cart.data.repository.OrderRepositoryImpl
 import com.example.feature.cart.domain.repository.CartRepository
@@ -59,14 +54,6 @@ class AppContainer(private val context: Context) {
         CartRepositoryImpl(database.cartDao())
     }
 
-    val beautyProfileRepository: BeautyProfileRepository by lazy {
-        BeautyProfileRepositoryImpl(
-            beautyProfileDao = database.beautyProfileDao(),
-            beautyProfileApi = apiClient.beautyProfileApi,
-            sessionManager = sessionManager
-        )
-    }
-
     val authRepository: AuthRepository by lazy {
         AuthRepositoryImpl(apiClient.authApi, sessionManager)
     }
@@ -74,6 +61,8 @@ class AppContainer(private val context: Context) {
     val orderRepository: OrderRepository by lazy {
         OrderRepositoryImpl(apiClient.orderApi, sessionManager)
     }
+
+    val beautyProfileApi get() = apiClient.beautyProfileApi
 
     // --- Gift wheel ---
     val giftWheelApi get() = apiClient.giftWheelApi
@@ -93,11 +82,6 @@ class AppContainer(private val context: Context) {
     // --- Order use cases ---
     val placeOrderUseCase: PlaceOrderUseCase by lazy { PlaceOrderUseCase(orderRepository) }
     val getOrdersUseCase: GetOrdersUseCase by lazy { GetOrdersUseCase(orderRepository) }
-
-    // --- Beauty profile use cases ---
-    val getBeautyProfileUseCase: GetBeautyProfileUseCase by lazy { GetBeautyProfileUseCase(beautyProfileRepository) }
-    val saveBeautyProfileUseCase: SaveBeautyProfileUseCase by lazy { SaveBeautyProfileUseCase(beautyProfileRepository) }
-    val syncBeautyProfileUseCase: SyncBeautyProfileUseCase by lazy { SyncBeautyProfileUseCase(beautyProfileRepository) }
 
     // --- Auth use cases ---
     val loginUseCase: LoginUseCase by lazy { LoginUseCase(authRepository) }

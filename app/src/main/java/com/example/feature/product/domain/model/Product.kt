@@ -60,7 +60,8 @@ data class Category(
     val id: Int = 0,
     val nameAr: String,
     val nameEn: String,
-    val imageUrl: String
+    val imageUrl: String,
+    val children: List<Category> = emptyList()
 ) {
     fun name(isArabic: Boolean): String = if (isArabic) nameAr else nameEn
 }

@@ -76,7 +76,8 @@ data class CategoryDto(
         id = id,
         nameAr = nameAr.orEmpty(),
         nameEn = nameEn.orEmpty(),
-        imageUrl = image.orEmpty()
+        imageUrl = image.orEmpty(),
+        children = children.map { it.toDomain() }
     )
 }
 
