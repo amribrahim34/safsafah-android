@@ -3,6 +3,7 @@ package com.example.feature.cart.domain.repository
 import com.example.feature.cart.domain.model.CartItem
 import com.example.feature.cart.domain.model.CheckoutInfo
 import com.example.feature.cart.domain.model.Order
+import com.example.feature.cart.domain.model.PointsInfo
 import com.example.feature.cart.domain.model.PromoQuote
 
 interface OrderRepository {
@@ -15,6 +16,9 @@ interface OrderRepository {
 
     /** Checks a promo code against the cart and keeps it for the next order. Signed-in users only. */
     suspend fun applyPromo(code: String, items: List<CartItem>): Result<PromoQuote>
+
+    /** The signed-in customer's loyalty points; null for guests. */
+    suspend fun getPoints(): Result<PointsInfo?>
 
     /** The authenticated user's order history (empty for guests). */
     suspend fun getOrders(): Result<List<Order>>

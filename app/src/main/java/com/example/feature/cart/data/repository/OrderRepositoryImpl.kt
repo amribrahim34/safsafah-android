@@ -10,6 +10,7 @@ import com.example.feature.cart.data.remote.StoreOrderRequestDto
 import com.example.feature.cart.domain.model.CartItem
 import com.example.feature.cart.domain.model.CheckoutInfo
 import com.example.feature.cart.domain.model.Order
+import com.example.feature.cart.domain.model.PointsInfo
 import com.example.feature.cart.domain.model.PromoQuote
 import com.example.feature.cart.domain.repository.OrderRepository
 
@@ -30,7 +31,8 @@ class OrderRepositoryImpl(
                         customerMobile = info.mobile,
                         customerAddress = info.address,
                         deliveryNotes = info.notes,
-                        paymentType = info.paymentType
+                        paymentType = info.paymentType,
+                        usePoints = if (info.usePoints) true else null
                     )
                 ).data.toDomain()
             } else {
@@ -69,6 +71,11 @@ class OrderRepositoryImpl(
         lines.forEach { (productId, qty) ->
             orderApi.addCartItem(AddCartItemDto(productId = productId, quantity = qty))
         }
+    }
+
+    override suspend fun getPoints(): Result<PointsInfo?> = runCatching {
+        if (!sessionManager.isLoggedIn) return@runCatching null
+        orderApi.getPoints().data.toDomain()
     }
 
     override suspend fun getOrders(): Result<List<Order>> = runCatching {

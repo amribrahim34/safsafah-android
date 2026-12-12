@@ -397,7 +397,8 @@ fun CheckoutScreen(
     initialCode: String,
     onApplyPromo: (String) -> Unit,
     onDone: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUsePointsChange: (Boolean) -> Unit = {}
 ) {
     var name by remember { mutableStateOf(initialName) }
     var address by remember { mutableStateOf("") }
@@ -408,7 +409,12 @@ fun CheckoutScreen(
     val shownSubtotal = promo?.subtotal ?: uiState.subtotal
     val freeShipping = shownSubtotal > 2000.0
     val shipping = if (freeShipping) 0.0 else 50.0
-    val shownTotal = shownSubtotal - (promo?.discount ?: 0.0) + shipping
+    // Loyalty points go towards the products after any promo code, never the shipping.
+    val points = if (isLoggedIn) uiState.points else null
+    val redeemablePoints = points?.redeemableFor(shownSubtotal - (promo?.discount ?: 0.0)) ?: 0
+    val pointsApplied = uiState.usePoints && redeemablePoints > 0
+    val pointsDiscount = if (pointsApplied) points!!.discountFor(redeemablePoints) else 0.0
+    val shownTotal = shownSubtotal - (promo?.discount ?: 0.0) - pointsDiscount + shipping
     var nameError by remember { mutableStateOf(false) }
     var addressError by remember { mutableStateOf(false) }
     var phoneError by remember { mutableStateOf(false) }
@@ -549,6 +555,16 @@ fun CheckoutScreen(
                                         Text("\u200E-" + formatPrice(it.discount), color = Primary)
                                     }
                                 }
+                                if (pointsApplied) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(if (isArabic) "خصم النقاط" else "Points discount", color = TextSecondary)
+                                        Text("\u200E-" + formatPrice(pointsDiscount), color = Primary)
+                                    }
+                                }
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Divider(color = MaterialTheme.colorScheme.surfaceVariant)
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -604,6 +620,48 @@ fun CheckoutScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
+                        }
+                    }
+
+                    if (points != null && points.balance > 0 && points.pointValue > 0.0) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().testTag("points_card"),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text(
+                                        text = if (isArabic) "نقاطك: ${points.balance}" else "Your points: ${points.balance}",
+                                        fontWeight = FontWeight.Bold,
+                                        color = Primary
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    if (redeemablePoints > 0) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(
+                                                checked = uiState.usePoints,
+                                                onCheckedChange = onUsePointsChange,
+                                                modifier = Modifier.testTag("use_points")
+                                            )
+                                            Text(
+                                                if (isArabic) {
+                                                    "استخدمي $redeemablePoints نقطة واخصمي ${formatPrice(points.discountFor(redeemablePoints))}"
+                                                } else {
+                                                    "Use $redeemablePoints points for ${formatPrice(points.discountFor(redeemablePoints))} off"
+                                                }
+                                            )
+                                        }
+                                    } else {
+                                        Text(
+                                            if (isArabic) "تقدري تستخدمي النقاط من ${points.minPointsToRedeem} نقطة."
+                                            else "Points can be used from ${points.minPointsToRedeem} points.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 

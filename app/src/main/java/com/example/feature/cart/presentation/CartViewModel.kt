@@ -9,6 +9,7 @@ import com.example.SafsafahApplication
 import com.example.core.Analytics
 import com.example.core.AppLanguage
 import com.example.feature.cart.domain.model.Order
+import com.example.feature.cart.domain.model.PointsInfo
 import com.example.feature.cart.domain.model.PromoQuote
 import com.example.feature.giftwheel.WonCodeStore
 import com.example.core.network.toUserMessage
@@ -39,7 +40,10 @@ data class CartUiState(
     val promo: PromoQuote? = null,
     val isApplyingPromo: Boolean = false,
     val promoError: String? = null,
-    val placedOrder: Order? = null
+    val placedOrder: Order? = null,
+    /** The customer's loyalty points (signed-in only). */
+    val points: PointsInfo? = null,
+    val usePoints: Boolean = false
 )
 
 class CartViewModel(
@@ -123,7 +127,25 @@ class CartViewModel(
 
     fun beginCheckout() {
         resetCheckout()
+        loadPoints()
         Analytics.beginCheckout(analyticsItems())
+    }
+
+    /** Reloads the points balance from the server (no-op for guests). */
+    fun loadPoints() {
+        if (!sessionManager.isLoggedIn) {
+            _uiState.value = _uiState.value.copy(points = null, usePoints = false)
+            return
+        }
+        viewModelScope.launch {
+            placeOrderUseCase.points().onSuccess { info ->
+                _uiState.value = _uiState.value.copy(points = info)
+            }
+        }
+    }
+
+    fun setUsePoints(use: Boolean) {
+        _uiState.value = _uiState.value.copy(usePoints = use)
     }
 
     fun applyPromo(code: String) {
@@ -155,14 +177,19 @@ class CartViewModel(
         Analytics.addPaymentInfo("cod", analyticsItems)
         _uiState.value = _uiState.value.copy(isPlacingOrder = true, checkoutError = null)
         viewModelScope.launch {
+            val usePoints = _uiState.value.usePoints && sessionManager.isLoggedIn
             placeOrderUseCase(
-                CheckoutInfo(name = name, mobile = phone, address = address, notes = notes),
+                CheckoutInfo(name = name, mobile = phone, address = address, notes = notes, usePoints = usePoints),
                 items
             ).onSuccess { order ->
                 Analytics.purchase(order.id, order.total, order.shipping, analyticsItems)
                 if (_uiState.value.promo?.code.equals(wonCodeStore.code, ignoreCase = true)) wonCodeStore.code = null
                 clearCartUseCase()
-                _uiState.value = _uiState.value.copy(isPlacingOrder = false, checkoutSuccess = true, placedOrder = order)
+                _uiState.value = _uiState.value.copy(
+                    isPlacingOrder = false, checkoutSuccess = true, placedOrder = order, usePoints = false
+                )
+                // The balance changes when points are spent.
+                if (order.pointsRedeemed > 0) loadPoints()
             }.onFailure { err ->
                 _uiState.value = _uiState.value.copy(
                     isPlacingOrder = false,

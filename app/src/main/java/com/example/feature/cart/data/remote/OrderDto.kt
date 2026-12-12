@@ -2,6 +2,7 @@ package com.example.feature.cart.data.remote
 
 import com.example.feature.cart.domain.model.Order
 import com.example.feature.cart.domain.model.OrderLine
+import com.example.feature.cart.domain.model.PointsInfo
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
@@ -29,7 +30,9 @@ data class StoreOrderRequestDto(
     val customerMobile: String,
     val customerAddress: String,
     val deliveryNotes: String? = null,
-    val paymentType: String = "CASH_ON_DELIVERY"
+    val paymentType: String = "CASH_ON_DELIVERY",
+    /** Spend as many loyalty points as the order allows. Left out (null) when not used. */
+    val usePoints: Boolean? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -56,6 +59,8 @@ data class OrderDto(
     val subtotal: Double = 0.0,
     val shipping: Double = 0.0,
     val discount: Double = 0.0,
+    val pointsRedeemed: Int = 0,
+    val pointsDiscount: Double = 0.0,
     val status: String? = null,
     val createdAt: String? = null,
     val items: List<OrderItemDto> = emptyList()
@@ -66,6 +71,8 @@ data class OrderDto(
         subtotal = subtotal,
         shipping = shipping,
         discount = discount,
+        pointsRedeemed = pointsRedeemed,
+        pointsDiscount = pointsDiscount,
         status = status.orEmpty(),
         createdAt = createdAt.orEmpty(),
         lines = items.map { it.toDomain() }
@@ -97,3 +104,20 @@ data class ProductSummaryDto(
     val nameEn: String? = null,
     val image: String? = null
 )
+
+@JsonClass(generateAdapter = true)
+data class PointsSummaryDto(
+    val balance: Int = 0,
+    val balanceValue: Double = 0.0,
+    val pointValue: Double = 0.0,
+    val pointsPerEgp: Double = 0.0,
+    val minPointsToRedeem: Int = 0
+) {
+    fun toDomain(): PointsInfo = PointsInfo(
+        balance = balance,
+        balanceValue = balanceValue,
+        pointValue = pointValue,
+        pointsPerEgp = pointsPerEgp,
+        minPointsToRedeem = minPointsToRedeem
+    )
+}

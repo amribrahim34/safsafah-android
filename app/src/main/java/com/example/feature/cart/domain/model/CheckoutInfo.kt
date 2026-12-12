@@ -5,5 +5,7 @@ data class CheckoutInfo(
     val mobile: String,
     val address: String,
     val notes: String? = null,
-    val paymentType: String = "CASH_ON_DELIVERY"
+    val paymentType: String = "CASH_ON_DELIVERY",
+    /** Spend the customer's loyalty points on this order (signed-in only). */
+    val usePoints: Boolean = false
 )

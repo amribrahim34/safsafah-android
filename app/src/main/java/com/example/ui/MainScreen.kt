@@ -318,6 +318,7 @@ fun MainScreen(
                                 initialPhone = authState.user?.mobile.orEmpty(),
                                 initialCode = cartViewModel.savedCode(),
                                 onApplyPromo = cartViewModel::applyPromo,
+                                onUsePointsChange = cartViewModel::setUsePoints,
                                 onDone = {
                                     cartViewModel.resetCheckout()
                                     currentScreen = Screen.Home
@@ -359,6 +360,8 @@ fun MainScreen(
                                 isLoggedIn = isLoggedIn,
                                 name = authState.user?.name.orEmpty(),
                                 email = authState.user?.email.orEmpty(),
+                                points = cartUiState.points,
+                                onLoadPoints = cartViewModel::loadPoints,
                                 onNavigate = ::navigate,
                                 onSignOut = ::signOut
                             )
