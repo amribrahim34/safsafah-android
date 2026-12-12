@@ -63,6 +63,7 @@ class AppContainer(private val context: Context) {
     }
 
     val beautyProfileApi get() = apiClient.beautyProfileApi
+    val collaboratorApi get() = apiClient.collaboratorApi
 
     // --- Gift wheel ---
     val giftWheelApi get() = apiClient.giftWheelApi

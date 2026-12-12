@@ -46,6 +46,7 @@ fun HomeScreen(
     onShowCatalog: (CatalogFilters) -> Unit,
     onOpenQuiz: () -> Unit,
     onRetry: () -> Unit,
+    onOpenCollaborate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uriHandler = LocalUriHandler.current
@@ -156,7 +157,7 @@ fun HomeScreen(
         )
         products("best", "الأكثر مبيعًا", "Bestsellers", uiState.bestSellers, CatalogFilters())
 
-        item("footer") { Footer(uriHandler::openUri) }
+        item("footer") { Footer(uriHandler::openUri, onOpenCollaborate) }
     }
 }
 
@@ -263,7 +264,7 @@ private fun BrandGrid(brands: List<Brand>, onSelect: (Brand) -> Unit) {
 }
 
 @Composable
-private fun Footer(openUri: (String) -> Unit) {
+private fun Footer(openUri: (String) -> Unit, onOpenCollaborate: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().background(Ink).padding(top = 24.dp, bottom = 88.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -284,6 +285,9 @@ private fun Footer(openUri: (String) -> Unit) {
             AppLanguage.text("سياسة الخصوصية", "Privacy policy") to Site.PRIVACY
         ).forEach { (label, page) ->
             TextButton(onClick = { openUri(Site.url(page)) }) { Text(label, color = Color.White.copy(alpha = 0.85f)) }
+        }
+        TextButton(onClick = onOpenCollaborate, modifier = Modifier.testTag("footer_collaborate")) {
+            Text(AppLanguage.text("برنامج التعاون", "Collaborate with us"), color = Color.White.copy(alpha = 0.85f))
         }
         Text(
             "© 2026 SAFSAFAH",

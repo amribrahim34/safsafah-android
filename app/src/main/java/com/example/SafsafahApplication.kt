@@ -11,7 +11,7 @@ class SafsafahApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         // Create the language state now: first touching it during composition crashes Compose.
-        AppLanguage.isArabic = true
+        AppLanguage.init(this)
         Analytics.init(this)
         container = AppContainer(this)
     }

@@ -34,6 +34,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.core.AppLanguage
 import com.example.ui.theme.Accent
+import com.example.ui.theme.Ink
+import com.example.ui.theme.Divider
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import com.example.ui.theme.Primary
 import com.example.ui.theme.PrimaryLight
 import com.example.ui.theme.TextSecondary
@@ -192,13 +196,19 @@ private fun Wheel(prizes: List<WheelPrizeDto>, angle: Float) {
                 rotate(start + sweep / 2) {
                     // Long labels ("better luck next time") shrink to fit their slice instead of being cut.
                     val fit = (radius * 0.74f / paint.measureText(label)).coerceAtMost(1f)
-                    val labelPaint = Paint(paint).apply { textSize = paint.textSize * fit }
+                    // The admin picks slice colours, including very pale ones: white text would vanish on them.
+                    val labelPaint = Paint(paint).apply {
+                        textSize = paint.textSize * fit
+                        if (color.luminance() > 0.6f) this.color = Ink.toArgb()
+                    }
                     drawContext.canvas.nativeCanvas.drawText(
                         label, center.x + radius * 0.57f, center.y + labelPaint.textSize / 3, labelPaint
                     )
                 }
             }
         }
+        // Outlines the wheel where a white slice meets the white dialog.
+        drawCircle(Divider, radius, style = Stroke(2.dp.toPx()))
         drawCircle(Color.White, radius * 0.12f)
         drawPath(
             Path().apply {

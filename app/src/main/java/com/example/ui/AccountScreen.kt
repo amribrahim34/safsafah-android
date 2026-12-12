@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.AppLanguage
 import com.example.core.Site
+import com.example.ui.components.LanguageSwitch
 import com.example.ui.theme.*
 
 @Composable
@@ -57,6 +58,9 @@ fun AccountScreen(
         }
         Row(AppLanguage.text("المفضلة", "Favorites"), rememberVectorPainter(Icons.Outlined.FavoriteBorder)) { onNavigate(Screen.Favorites) }
         Row(AppLanguage.text("اختبار البشرة", "Skin quiz"), rememberVectorPainter(Icons.Default.Face)) { onNavigate(Screen.Quiz) }
+        Row(AppLanguage.text("انضم لبرنامج التعاون", "Join as a collaborator"), rememberVectorPainter(Icons.Default.Star)) {
+            onNavigate(Screen.Collaborate)
+        }
         Row(AppLanguage.text("سياسة الشحن", "Shipping policy"), painterResource(R.drawable.ic_truck)) {
             uriHandler.openUri(Site.url(Site.SHIPPING))
         }
@@ -69,9 +73,16 @@ fun AccountScreen(
         Row(AppLanguage.text("تواصل معنا", "Contact us"), rememberVectorPainter(Icons.Default.Email)) {
             uriHandler.openUri(Site.url(Site.CONTACT))
         }
-        Row(AppLanguage.text("English", "العربية"), painterResource(R.drawable.ic_globe)) {
-            AppLanguage.isArabic = !AppLanguage.isArabic
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(painterResource(R.drawable.ic_globe), null, tint = Primary)
+            Spacer(Modifier.width(16.dp))
+            Text(AppLanguage.text("اللغة", "Language"), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            LanguageSwitch()
         }
+        HorizontalDivider(color = Divider)
         if (isLoggedIn) Row(AppLanguage.text("تسجيل الخروج", "Log out"), rememberVectorPainter(Icons.Default.ExitToApp), onSignOut)
     }
 }

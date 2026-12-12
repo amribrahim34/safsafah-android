@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.AppLanguage
 import com.example.core.Site
+import com.example.ui.components.LanguageSwitch
 import com.example.ui.theme.*
 
 /** The website's mobile header: announcement bar, then menu, centred logo and cart. */
@@ -148,6 +149,7 @@ fun MenuContent(
         MenuRow(AppLanguage.text("المتجر", "Shop"), ImageVector.vectorResource(R.drawable.ic_grid), "menu_shop", current == Screen.Products) { onNavigate(Screen.Products) }
         MenuRow(AppLanguage.text("اختبار البشرة", "Skin Quiz"), Icons.Default.Face, "menu_quiz", current == Screen.Quiz) { onNavigate(Screen.Quiz) }
         MenuRow(AppLanguage.text("المفضلة", "Favorites"), Icons.Outlined.FavoriteBorder, "favorites_btn", current == Screen.Favorites) { onNavigate(Screen.Favorites) }
+        MenuRow(AppLanguage.text("برنامج التعاون", "Collaborate with us"), Icons.Default.Star, "menu_collaborate", current == Screen.Collaborate) { onNavigate(Screen.Collaborate) }
         MenuRow(AppLanguage.text("المدونة", "Blog"), Icons.Default.List, "menu_blog") { open(Site.BLOG) }
         MenuRow(AppLanguage.text("من نحن", "About"), Icons.Default.Info, "menu_about") { open(Site.ABOUT) }
         MenuRow(AppLanguage.text("تواصل معنا", "Contact"), Icons.Default.Email, "menu_contact") { open(Site.CONTACT) }
@@ -158,9 +160,6 @@ fun MenuContent(
         } else {
             MenuRow(AppLanguage.text("تسجيل الدخول", "Sign in"), Icons.Default.Person, "login_mode_btn") { onNavigate(Screen.Auth) }
         }
-        OutlinedButton(
-            onClick = { AppLanguage.isArabic = !AppLanguage.isArabic },
-            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("language_toggle_btn")
-        ) { Text(AppLanguage.text("English", "العربية"), fontWeight = FontWeight.Bold) }
+        LanguageSwitch(Modifier.fillMaxWidth().padding(16.dp))
     }
 }

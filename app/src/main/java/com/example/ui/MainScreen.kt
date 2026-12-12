@@ -19,6 +19,8 @@ import com.example.feature.auth.presentation.AuthViewModel
 import com.example.feature.cart.presentation.CartDrawerContent
 import com.example.feature.cart.presentation.CartViewModel
 import com.example.feature.cart.presentation.CheckoutScreen
+import com.example.feature.collaborator.CollaboratorScreen
+import com.example.feature.collaborator.CollaboratorViewModel
 import com.example.feature.giftwheel.GiftWheelDialog
 import com.example.feature.giftwheel.GiftWheelViewModel
 import com.example.feature.product.domain.model.CatalogFilters
@@ -42,6 +44,7 @@ sealed class Screen {
     object Favorites : Screen()
     object Quiz : Screen()
     object Account : Screen()
+    object Collaborate : Screen()
     object Cart : Screen()
     object Checkout : Screen()
     object Auth : Screen()
@@ -54,6 +57,7 @@ fun MainScreen(
     productViewModel: ProductViewModel = viewModel(factory = ProductViewModel.Factory),
     cartViewModel: CartViewModel = viewModel(factory = CartViewModel.Factory),
     quizViewModel: QuizViewModel = viewModel(factory = QuizViewModel.Factory),
+    collaboratorViewModel: CollaboratorViewModel = viewModel(factory = CollaboratorViewModel.Factory),
     authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory),
     giftWheelViewModel: GiftWheelViewModel = viewModel(factory = GiftWheelViewModel.Factory)
 ) {
@@ -143,6 +147,7 @@ fun MainScreen(
 
     fun signOut() {
         authViewModel.logout()
+        collaboratorViewModel.reset()
         currentScreen = Screen.Home
     }
 
@@ -323,7 +328,8 @@ fun MainScreen(
                                 actions = actions,
                                 onShowCatalog = ::openCatalog,
                                 onOpenQuiz = { navigate(Screen.Quiz) },
-                                onRetry = productViewModel::refresh
+                                onRetry = productViewModel::refresh,
+                                onOpenCollaborate = { navigate(Screen.Collaborate) }
                             )
                             Screen.Products -> CatalogScreen(
                                 uiState = productUiState,
@@ -342,6 +348,11 @@ fun MainScreen(
                                 favoriteIds = favoriteIds,
                                 actions = actions,
                                 onSeeAll = ::openCatalog,
+                                onSignIn = { navigate(Screen.Auth) }
+                            )
+                            Screen.Collaborate -> CollaboratorScreen(
+                                viewModel = collaboratorViewModel,
+                                isLoggedIn = isLoggedIn,
                                 onSignIn = { navigate(Screen.Auth) }
                             )
                             Screen.Account -> AccountScreen(

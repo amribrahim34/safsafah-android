@@ -1,6 +1,7 @@
 package com.example.feature.auth.presentation
 
 import com.example.R
+import com.example.ui.components.LanguageSwitch
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -64,7 +65,8 @@ fun AuthScreen(
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(32.dp))
+        LanguageSwitch(Modifier.align(Alignment.End).width(220.dp))
+        Spacer(Modifier.height(20.dp))
         Image(
             painterResource(R.drawable.logo_brand),
             contentDescription = "SAFSAFAH",

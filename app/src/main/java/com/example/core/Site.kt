@@ -11,6 +11,7 @@ object Site {
     const val BLOG = "blog"
     const val ABOUT = "about"
     const val CONTACT = "contact"
+    const val COLLABORATOR_DASHBOARD = "collaborator"
 
     fun url(page: String): String = "${BuildConfig.SITE_URL}/${AppLanguage.code}/$page"
 }
