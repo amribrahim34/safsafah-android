@@ -18,6 +18,9 @@ data class FilterOptions(
     val brands: List<Brand> = emptyList(),
     val skinTypes: List<FilterOption> = emptyList(),
     val skinConcerns: List<FilterOption> = emptyList(),
+    /** Empty until the backend's hair migration has run (or on an older backend). */
+    val hairTypes: List<FilterOption> = emptyList(),
+    val hairConcerns: List<FilterOption> = emptyList(),
     val activeIngredients: List<FilterOption> = emptyList()
 )
 

@@ -19,6 +19,11 @@ data class ProductDto(
     val activeIngredients: List<NamedRefDto> = emptyList(),
     val skinTypes: List<NamedRefDto> = emptyList(),
     val skinConcerns: List<NamedRefDto> = emptyList(),
+    // Hair/skin split: "skin" | "hair" | "body". skinTypes/skinConcerns hold skin values only;
+    // hair products carry theirs in hairTypes/hairConcerns. Absent on older API responses.
+    val productType: String? = null,
+    val hairTypes: List<NamedRefDto> = emptyList(),
+    val hairConcerns: List<NamedRefDto> = emptyList(),
     val brandId: Int? = null,
     val price: Double = 0.0,
     val originalPrice: Double? = null,
@@ -49,6 +54,11 @@ data class ProductDto(
             skinTypeEn = skinTypes.joinToString(" · ") { it.nameEn.orEmpty() },
             skinConcernAr = skinConcerns.joinToString(" · ") { it.nameAr.orEmpty() },
             skinConcernEn = skinConcerns.joinToString(" · ") { it.nameEn.orEmpty() },
+            productType = productType,
+            hairTypeAr = hairTypes.joinToString(" · ") { it.nameAr.orEmpty() },
+            hairTypeEn = hairTypes.joinToString(" · ") { it.nameEn.orEmpty() },
+            hairConcernAr = hairConcerns.joinToString(" · ") { it.nameAr.orEmpty() },
+            hairConcernEn = hairConcerns.joinToString(" · ") { it.nameEn.orEmpty() },
             imageUrl = image.orEmpty(),
             descriptionAr = descriptionAr.stripHtml(),
             descriptionEn = descriptionEn.stripHtml(),

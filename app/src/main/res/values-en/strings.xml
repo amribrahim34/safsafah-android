@@ -10,6 +10,8 @@
     <string name="skin_match">Skin Match</string>
     <string name="skin_type">Skin Type</string>
     <string name="skin_concern">Skin Concerns</string>
+    <string name="hair_type">Hair Type</string>
+    <string name="hair_concern">Hair Concerns</string>
     <string name="brand">Brand</string>
     <string name="category">Category</string>
     <string name="rating">Rating</string>

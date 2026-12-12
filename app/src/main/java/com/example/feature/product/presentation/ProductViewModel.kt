@@ -36,6 +36,9 @@ data class ProductUiState(
     val products: List<Product> = emptyList(),
     val categories: List<Category> = emptyList(),
     val brands: List<Brand> = emptyList(),
+    /** Hair filter groups from the server; empty hides them in the filter sheet. */
+    val hairTypeOptions: List<FilterOption> = emptyList(),
+    val hairConcernOptions: List<FilterOption> = emptyList(),
     val favorites: List<Product> = emptyList(),
     val selectedProduct: Product? = null,
     val selectedCategory: String? = null,
@@ -69,7 +72,9 @@ data class ProductUiState(
     val filterDiscountsOnly: Boolean = false,
     val filterRecommendedOnly: Boolean = false,
     val filterSelectedSkinTypes: Set<String> = emptySet(),
-    val filterSelectedConcerns: Set<String> = emptySet()
+    val filterSelectedConcerns: Set<String> = emptySet(),
+    val filterSelectedHairTypes: Set<Int> = emptySet(),
+    val filterSelectedHairConcerns: Set<Int> = emptySet()
 ) {
     fun activeFiltersCount(): Int {
         var count = 0
@@ -81,6 +86,8 @@ data class ProductUiState(
         if (filterRecommendedOnly) count++
         if (filterSelectedSkinTypes.isNotEmpty()) count++
         if (filterSelectedConcerns.isNotEmpty()) count++
+        if (filterSelectedHairTypes.isNotEmpty()) count++
+        if (filterSelectedHairConcerns.isNotEmpty()) count++
         return count
     }
 }
@@ -112,7 +119,14 @@ class ProductViewModel(
         viewModelScope.launch {
             productRepository.getFilterOptions().onSuccess { options ->
                 filterOptions = options
-                _uiState.update { it.copy(categories = options.categories, brands = options.brands) }
+                _uiState.update {
+                    it.copy(
+                        categories = options.categories,
+                        brands = options.brands,
+                        hairTypeOptions = options.hairTypes,
+                        hairConcernOptions = options.hairConcerns
+                    )
+                }
                 loadHomeSections()
             }
         }
@@ -241,6 +255,8 @@ class ProductViewModel(
                 filterRecommendedOnly = false,
                 filterSelectedSkinTypes = emptySet(),
                 filterSelectedConcerns = emptySet(),
+                filterSelectedHairTypes = emptySet(),
+                filterSelectedHairConcerns = emptySet(),
                 filterMinPrice = 0f,
                 filterMaxPrice = 5000f
             )
@@ -256,8 +272,11 @@ class ProductViewModel(
             .let { namesToIds(it, filterOptions.categories.map { c -> Triple(c.id, c.nameAr, c.nameEn) }) }
         val brandIds = (state.filterSelectedBrands + listOfNotNull(state.selectedBrand))
             .let { namesToIds(it, filterOptions.brands.map { b -> Triple(b.id, b.nameAr, b.nameEn) }) }
-        val skinTypeIds = optionNamesToIds(state.filterSelectedSkinTypes, filterOptions.skinTypes)
-        val concernIds = optionNamesToIds(state.filterSelectedConcerns, filterOptions.skinConcerns)
+        // Hair types/concerns share the skin tables, so their ids go in the same query params.
+        val skinTypeIds = optionNamesToIds(state.filterSelectedSkinTypes, filterOptions.skinTypes) +
+            state.filterSelectedHairTypes.filter { id -> filterOptions.hairTypes.any { it.id == id } }
+        val concernIds = optionNamesToIds(state.filterSelectedConcerns, filterOptions.skinConcerns) +
+            state.filterSelectedHairConcerns.filter { id -> filterOptions.hairConcerns.any { it.id == id } }
 
         val search = state.filterSearchQuery.ifBlank { state.searchQuery }.ifBlank { null }
         val recommended = state.filterRecommendedOnly ||
@@ -301,7 +320,9 @@ class ProductViewModel(
         discountsOnly: Boolean,
         recommendedOnly: Boolean,
         skinTypes: Set<String>,
-        concerns: Set<String>
+        concerns: Set<String>,
+        hairTypes: Set<Int>,
+        hairConcerns: Set<Int>
     ) {
         _uiState.value = _uiState.value.copy(
             filterSearchQuery = search,
@@ -312,7 +333,9 @@ class ProductViewModel(
             filterDiscountsOnly = discountsOnly,
             filterRecommendedOnly = recommendedOnly,
             filterSelectedSkinTypes = skinTypes,
-            filterSelectedConcerns = concerns
+            filterSelectedConcerns = concerns,
+            filterSelectedHairTypes = hairTypes,
+            filterSelectedHairConcerns = hairConcerns
         )
         loadProducts()
     }
@@ -327,7 +350,9 @@ class ProductViewModel(
             filterDiscountsOnly = false,
             filterRecommendedOnly = false,
             filterSelectedSkinTypes = emptySet(),
-            filterSelectedConcerns = emptySet()
+            filterSelectedConcerns = emptySet(),
+            filterSelectedHairTypes = emptySet(),
+            filterSelectedHairConcerns = emptySet()
         )
         loadProducts()
     }

@@ -43,11 +43,18 @@ interface ProductApi {
     @GET("filters/brands")
     suspend fun getBrands(): DataEnvelope<List<BrandDto>>
 
+    /** [target] "skin" | "hair"; null returns both groups (pre-split behaviour). */
     @GET("filters/skin-types")
-    suspend fun getSkinTypes(): DataEnvelope<List<SkinAttributeDto>>
+    suspend fun getSkinTypes(@Query("target") target: String? = null): DataEnvelope<List<SkinAttributeDto>>
 
     @GET("filters/skin-concerns")
-    suspend fun getSkinConcerns(): DataEnvelope<List<SkinAttributeDto>>
+    suspend fun getSkinConcerns(@Query("target") target: String? = null): DataEnvelope<List<SkinAttributeDto>>
+
+    @GET("filters/hair-types")
+    suspend fun getHairTypes(): DataEnvelope<List<SkinAttributeDto>>
+
+    @GET("filters/hair-concerns")
+    suspend fun getHairConcerns(): DataEnvelope<List<SkinAttributeDto>>
 
     @GET("filters/active-ingredients")
     suspend fun getActiveIngredients(): DataEnvelope<List<NamedRefDto>>

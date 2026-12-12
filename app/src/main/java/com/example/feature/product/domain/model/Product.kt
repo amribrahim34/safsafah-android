@@ -29,13 +29,21 @@ data class Product(
     val discountPercentage: Int? = null,
     val isRecommended: Boolean = false,
     val isInWishlist: Boolean = false,
-    val inStock: Boolean = true
+    val inStock: Boolean = true,
+    // --- Hair/skin split ("skin" | "hair" | "body"; null on older API responses) ---
+    val productType: String? = null,
+    val hairTypeAr: String = "",
+    val hairTypeEn: String = "",
+    val hairConcernAr: String = "",
+    val hairConcernEn: String = ""
 ) {
     fun name(isArabic: Boolean): String = if (isArabic) nameAr else nameEn
     fun brand(isArabic: Boolean): String = if (isArabic) brandAr else brandEn
     fun category(isArabic: Boolean): String = if (isArabic) categoryAr else categoryEn
     fun skinType(isArabic: Boolean): String = if (isArabic) skinTypeAr else skinTypeEn
     fun skinConcern(isArabic: Boolean): String = if (isArabic) skinConcernAr else skinConcernEn
+    fun hairType(isArabic: Boolean): String = if (isArabic) hairTypeAr else hairTypeEn
+    fun hairConcern(isArabic: Boolean): String = if (isArabic) hairConcernAr else hairConcernEn
     fun description(isArabic: Boolean): String = if (isArabic) descriptionAr else descriptionEn
 
     /** True when the effective price is below the original (a discount is active). */
@@ -67,7 +75,7 @@ data class Category(
 
 /**
  * Generic id + bilingual-name option used by the filter sheet and beauty profile
- * (skin types, skin concerns, active ingredients).
+ * (skin types, skin concerns, hair types, hair concerns, active ingredients).
  */
 @Serializable
 data class FilterOption(

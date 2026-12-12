@@ -340,8 +340,8 @@ fun MainScreen(
                                 onNavigateToProfile = {
                                     currentScreen = if (isLoggedIn) Screen.BeautyProfile else Screen.Auth
                                 },
-                                onUpdateFilters = { s, b, c, minP, maxP, disc, rec, skin, conc ->
-                                    productViewModel.updateFilters(s, b, c, minP, maxP, disc, rec, skin, conc)
+                                onUpdateFilters = { s, b, c, minP, maxP, disc, rec, skin, conc, hair, hairConc ->
+                                    productViewModel.updateFilters(s, b, c, minP, maxP, disc, rec, skin, conc, hair, hairConc)
                                 },
                                 onClearAllFilters = { productViewModel.clearAllFilters() },
                                 onRemoveDiscountFilter = { productViewModel.removeDiscountFilter() },

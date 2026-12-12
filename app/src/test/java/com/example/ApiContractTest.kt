@@ -2,6 +2,7 @@ package com.example
 
 import com.example.feature.auth.data.remote.AuthApi
 import com.example.feature.auth.data.remote.GoogleLoginRequestDto
+import com.example.feature.beautyprofile.data.remote.BeautyProfileApi
 import com.example.feature.giftwheel.GiftWheelApi
 import com.example.feature.giftwheel.SpinRequestDto
 import com.example.feature.product.data.remote.ProductApi
@@ -15,6 +16,8 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
@@ -74,5 +77,68 @@ class ApiContractTest {
             ),
             requested
         )
+    }
+
+    @Test
+    fun `hair product keeps hair types apart from skin types`() = runBlocking {
+        val json = """{"data":{"id":9,"nameEn":"Shampoo","price":300,"productType":"hair",
+            "skinTypes":[],"skinConcerns":[],
+            "hairTypes":[{"id":31,"nameAr":"شعر مجعد","nameEn":"Curly hair","target":"hair"}],
+            "hairConcerns":[{"id":41,"nameAr":"تساقط الشعر","nameEn":"Hair Loss","target":"hair"}]}}"""
+
+        val product = api(ProductApi::class.java, json).getProductDetails("9").data.toDomain()
+
+        assertEquals("hair", product.productType)
+        assertEquals("", product.skinType(isArabic = false))
+        assertEquals("Curly hair", product.hairType(isArabic = false))
+        assertEquals("تساقط الشعر", product.hairConcern(isArabic = true))
+    }
+
+    @Test
+    fun `product from an api without the hair split still reads`() = runBlocking {
+        val json = """{"data":{"id":5,"nameEn":"Toner","price":250,
+            "skinTypes":[{"id":1,"nameAr":"دهنية","nameEn":"Oily"}]}}"""
+
+        val product = api(ProductApi::class.java, json).getProductDetails("5").data.toDomain()
+
+        assertNull(product.productType)
+        assertEquals("Oily", product.skinType(isArabic = false))
+        assertEquals("", product.hairType(isArabic = false))
+    }
+
+    @Test
+    fun `skin filters ask for skin values and hair filters use their own routes`() = runBlocking {
+        val json = """{"data":[{"id":31,"name_ar":"شعر مجعد","name_en":"Curly hair","target":"hair"}]}"""
+        val productApi = api(ProductApi::class.java, json)
+
+        productApi.getSkinTypes(target = "skin")
+        productApi.getSkinConcerns(target = "skin")
+        val hairType = productApi.getHairTypes().data.single().toFilterOption()
+        productApi.getHairConcerns()
+
+        assertEquals("Curly hair", hairType.nameEn)
+        assertEquals(
+            listOf(
+                "https://api.safsafah.com/api/app/filters/skin-types?target=skin",
+                "https://api.safsafah.com/api/app/filters/skin-concerns?target=skin",
+                "https://api.safsafah.com/api/app/filters/hair-types",
+                "https://api.safsafah.com/api/app/filters/hair-concerns"
+            ),
+            requested
+        )
+    }
+
+    @Test
+    fun `questionnaire reads hair groups and copes when they are missing`() = runBlocking {
+        val withHair = """{"data":{"skinTypes":[{"id":1,"nameEn":"Oily"}],"skinConcerns":[],
+            "hairTypes":[{"id":31,"nameEn":"Curly hair"}],"hairConcerns":[],"activeIngredients":[]}}"""
+        val withoutHair = """{"data":{"skinTypes":[{"id":1,"nameEn":"Oily"}],"skinConcerns":[],"activeIngredients":[]}}"""
+
+        val split = api(BeautyProfileApi::class.java, withHair).getQuestionnaire().data
+        val old = api(BeautyProfileApi::class.java, withoutHair).getQuestionnaire().data
+
+        assertEquals(31, split.hairTypes.single().id)
+        assertTrue(old.hairTypes.isEmpty())
+        assertEquals(1, old.skinTypes.single().id)
     }
 }

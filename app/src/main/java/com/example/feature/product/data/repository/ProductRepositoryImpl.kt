@@ -6,6 +6,7 @@ import com.example.feature.product.data.local.FavoriteEntity
 import com.example.feature.product.data.remote.ProductApi
 import com.example.feature.product.data.remote.WishlistApi
 import com.example.feature.product.domain.model.AppSettings
+import com.example.feature.product.domain.model.FilterOption
 import com.example.feature.product.domain.model.FilterOptions
 import com.example.feature.product.domain.model.HomeContent
 import com.example.feature.product.domain.model.Product
@@ -57,11 +58,23 @@ class ProductRepositoryImpl(
         FilterOptions(
             categories = productApi.getCategories().data.map { it.toDomain() },
             brands = productApi.getBrands().data.map { it.toDomain() },
-            skinTypes = productApi.getSkinTypes().data.map { it.toFilterOption() },
-            skinConcerns = productApi.getSkinConcerns().data.map { it.toFilterOption() },
+            skinTypes = productApi.getSkinTypes(target = SKIN).data.map { it.toFilterOption() },
+            skinConcerns = productApi.getSkinConcerns(target = SKIN).data.map { it.toFilterOption() },
+            // Optional groups: a failure here (e.g. an older backend) must not hide the other filters.
+            hairTypes = optionalOptions { productApi.getHairTypes().data.map { it.toFilterOption() } },
+            hairConcerns = optionalOptions { productApi.getHairConcerns().data.map { it.toFilterOption() } },
             activeIngredients = productApi.getActiveIngredients().data.map { it.toFilterOption() }
         )
     }
+
+    private suspend fun optionalOptions(load: suspend () -> List<FilterOption>): List<FilterOption> =
+        try {
+            load()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
 
     override suspend fun getSettings(): Result<AppSettings> = runCatching {
         productApi.getSettings().data.toDomain()
@@ -136,4 +149,8 @@ class ProductRepositoryImpl(
         imageUrl = imageUrl,
         rating = rating
     )
+
+    private companion object {
+        const val SKIN = "skin"
+    }
 }

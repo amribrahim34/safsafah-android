@@ -36,6 +36,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.feature.product.domain.model.Brand
 import com.example.feature.product.domain.model.Category
+import com.example.feature.product.domain.model.FilterOption
 import com.example.feature.product.domain.model.Product
 import com.example.ui.theme.Accent
 import com.example.ui.theme.HeartColor
@@ -66,7 +67,9 @@ fun ProductGridScreen(
         discountsOnly: Boolean,
         recommendedOnly: Boolean,
         skinTypes: Set<String>,
-        concerns: Set<String>
+        concerns: Set<String>,
+        hairTypes: Set<Int>,
+        hairConcerns: Set<Int>
     ) -> Unit,
     onClearAllFilters: () -> Unit,
     onRemoveDiscountFilter: () -> Unit,
@@ -354,7 +357,9 @@ fun ProductGridScreen(
                                     uiState.filterDiscountsOnly,
                                     false, // Disable recommended
                                     uiState.filterSelectedSkinTypes,
-                                    uiState.filterSelectedConcerns
+                                    uiState.filterSelectedConcerns,
+                                    uiState.filterSelectedHairTypes,
+                                    uiState.filterSelectedHairConcerns
                                 )
                             },
                             label = { Text(if (isArabic) "موصى به" else "Recommended") },
@@ -384,7 +389,9 @@ fun ProductGridScreen(
                                     uiState.filterDiscountsOnly,
                                     uiState.filterRecommendedOnly,
                                     uiState.filterSelectedSkinTypes,
-                                    uiState.filterSelectedConcerns
+                                    uiState.filterSelectedConcerns,
+                                    uiState.filterSelectedHairTypes,
+                                    uiState.filterSelectedHairConcerns
                                 )
                             },
                             label = { Text(uiState.brands.firstOrNull { it.nameEn == brand }?.name(isArabic) ?: brand) },
@@ -414,7 +421,9 @@ fun ProductGridScreen(
                                     uiState.filterDiscountsOnly,
                                     uiState.filterRecommendedOnly,
                                     uiState.filterSelectedSkinTypes,
-                                    uiState.filterSelectedConcerns
+                                    uiState.filterSelectedConcerns,
+                                    uiState.filterSelectedHairTypes,
+                                    uiState.filterSelectedHairConcerns
                                 )
                             },
                             label = { Text(uiState.categories.firstOrNull { it.nameEn == category }?.name(isArabic) ?: category) },
@@ -1097,6 +1106,41 @@ fun ProductDetailsScreen(
                                 )
                             )
                         }
+                        // Hair products: their types/concerns come in hairTypes/hairConcerns.
+                        if (product.hairType(isArabic).isNotEmpty()) {
+                            AssistChip(
+                                onClick = {},
+                                label = { Text("${stringResource(R.string.hair_type)}: ${product.hairType(isArabic)}") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Face,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                colors = AssistChipDefaults.assistChipColors(
+                                    labelColor = Primary,
+                                    leadingIconContentColor = Primary
+                                )
+                            )
+                        }
+                        if (product.hairConcern(isArabic).isNotEmpty()) {
+                            AssistChip(
+                                onClick = {},
+                                label = { Text("${stringResource(R.string.hair_concern)}: ${product.hairConcern(isArabic)}") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Info,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                colors = AssistChipDefaults.assistChipColors(
+                                    labelColor = Accent,
+                                    leadingIconContentColor = Accent
+                                )
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -1282,7 +1326,9 @@ fun FilterDialog(
         discountsOnly: Boolean,
         recommendedOnly: Boolean,
         skinTypes: Set<String>,
-        concerns: Set<String>
+        concerns: Set<String>,
+        hairTypes: Set<Int>,
+        hairConcerns: Set<Int>
     ) -> Unit,
     onClear: () -> Unit
 ) {
@@ -1296,6 +1342,8 @@ fun FilterDialog(
     var localRecommendedOnly by remember { mutableStateOf(uiState.filterRecommendedOnly) }
     var localSelectedSkinTypes by remember { mutableStateOf(uiState.filterSelectedSkinTypes) }
     var localSelectedConcerns by remember { mutableStateOf(uiState.filterSelectedConcerns) }
+    var localSelectedHairTypes by remember { mutableStateOf(uiState.filterSelectedHairTypes) }
+    var localSelectedHairConcerns by remember { mutableStateOf(uiState.filterSelectedHairConcerns) }
 
     // Constants for dialog skin options and concern options
     val skinTypesList = listOf(
@@ -1375,7 +1423,9 @@ fun FilterDialog(
                                     localDiscountsOnly,
                                     localRecommendedOnly,
                                     localSelectedSkinTypes,
-                                    localSelectedConcerns
+                                    localSelectedConcerns,
+                                    localSelectedHairTypes,
+                                    localSelectedHairConcerns
                                 )
                                 onDismiss()
                             },
@@ -1718,6 +1768,67 @@ fun FilterDialog(
                             Text(if (isArabic) ar else en, color = Primary)
                         }
                     }
+                }
+
+                // Sections 8-9: Hair Type / Hair Concerns (server lists; hidden while empty)
+                FilterOptionGroup(
+                    title = stringResource(R.string.hair_type),
+                    options = uiState.hairTypeOptions,
+                    selectedIds = localSelectedHairTypes,
+                    isArabic = isArabic,
+                    onSelectionChange = { localSelectedHairTypes = it }
+                )
+                FilterOptionGroup(
+                    title = stringResource(R.string.hair_concern),
+                    options = uiState.hairConcernOptions,
+                    selectedIds = localSelectedHairConcerns,
+                    isArabic = isArabic,
+                    onSelectionChange = { localSelectedHairConcerns = it }
+                )
+            }
+        }
+    }
+}
+
+/** A titled checkbox list of server-provided filter options, keyed by id. Renders nothing when empty. */
+@Composable
+private fun FilterOptionGroup(
+    title: String,
+    options: List<FilterOption>,
+    selectedIds: Set<Int>,
+    isArabic: Boolean,
+    onSelectionChange: (Set<Int>) -> Unit
+) {
+    if (options.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        HorizontalDivider(color = PrimaryLight.copy(alpha = 0.5f))
+        Text(
+            text = title,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+            color = Primary
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            options.forEach { option ->
+                val isSelected = option.id in selectedIds
+                val toggle = { onSelectionChange(if (isSelected) selectedIds - option.id else selectedIds + option.id) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = toggle)
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = { toggle() },
+                        colors = CheckboxDefaults.colors(checkedColor = Primary)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(option.name(isArabic).ifBlank { option.nameEn.ifBlank { option.nameAr } }, color = Primary)
                 }
             }
         }
