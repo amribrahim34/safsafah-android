@@ -125,7 +125,7 @@ fun CartDrawerContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(PrimaryLight)
-                        .padding(16.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = if (uiState.isFreeDelivery) {
@@ -137,22 +137,24 @@ fun CartDrawerContent(
                                 "Add ${formatPrice(remaining)} more for FREE Delivery!"
                             }
                         },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge,
                         color = Primary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = progress,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                        color = Accent,
-                        trackColor = Color.White
-                    )
+                    // Once delivery is free the bar is full and only takes room.
+                    if (!uiState.isFreeDelivery) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = progress,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp)),
+                            color = Accent,
+                            trackColor = Color.White
+                        )
+                    }
                 }
 
                 // Cart list
@@ -160,8 +162,8 @@ fun CartDrawerContent(
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = 16.dp),
-                    contentPadding = PaddingValues(vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(uiState.cartItems, key = { it.productId }) { item ->
                         CartItemRow(
@@ -176,75 +178,42 @@ fun CartDrawerContent(
 
                 Divider(color = MaterialTheme.colorScheme.surfaceVariant)
 
-                // Summary
+                // Summary: kept short so the list above gets the screen.
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
-                        .padding(16.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
+                    Text(
+                        text = stringResource(R.string.subtotal) + " " + formatPrice(subtotal) + "  ·  " +
+                            stringResource(R.string.delivery_fee) + " " +
+                            if (uiState.isFreeDelivery) stringResource(R.string.free) else formatPrice(uiState.deliveryFee),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = stringResource(R.string.subtotal),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            text = formatPrice(subtotal),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = stringResource(R.string.delivery_fee),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            text = if (uiState.isFreeDelivery) {
-                                stringResource(R.string.free)
-                            } else {
-                                formatPrice(uiState.deliveryFee)
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (uiState.isFreeDelivery) Primary else MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Divider(color = MaterialTheme.colorScheme.surfaceVariant)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
                             text = stringResource(R.string.total),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = Primary
                         )
                         Text(
                             text = formatPrice(uiState.total),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = Primary
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
                     Button(
                         onClick = onCheckout,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .height(44.dp)
                             .testTag("checkout_button"),
                         colors = ButtonDefaults.buttonColors(containerColor = Primary),
                         shape = RoundedCornerShape(8.dp)
@@ -280,7 +249,7 @@ fun CartItemRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Product image
@@ -288,7 +257,7 @@ fun CartItemRow(
                 model = item.imageUrl,
                 contentDescription = null,
                 modifier = Modifier
-                    .size(70.dp)
+                    .size(60.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(PrimaryLight),
                 contentScale = ContentScale.Fit
