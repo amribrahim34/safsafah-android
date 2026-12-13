@@ -399,7 +399,8 @@ fun CheckoutScreen(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
     onSignIn: () -> Unit = {},
-    onUsePointsChange: (Boolean) -> Unit = {}
+    onUsePointsChange: (Boolean) -> Unit = {},
+    onRemovePromo: () -> Unit = {}
 ) {
     var name by remember { mutableStateOf(initialName) }
     var address by remember { mutableStateOf("") }
@@ -468,7 +469,7 @@ fun CheckoutScreen(
                                     onPlaceOrder(name.trim(), address.trim(), phone.trim(), notes.trim().ifBlank { null })
                                 }
                             },
-                            enabled = !uiState.isPlacingOrder,
+                            enabled = !uiState.isPlacingOrder && !uiState.isApplyingPromo,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp)
@@ -659,6 +660,10 @@ fun CheckoutScreen(
                             isLoggedIn = isLoggedIn,
                             uiState = uiState,
                             onApply = { onApplyPromo(code) },
+                            onRemove = {
+                                code = ""
+                                onRemovePromo()
+                            },
                             onSignIn = onSignIn
                         )
                     }
@@ -835,6 +840,7 @@ private fun PromoCodeCard(
     isLoggedIn: Boolean,
     uiState: CartUiState,
     onApply: () -> Unit,
+    onRemove: () -> Unit,
     onSignIn: () -> Unit
 ) {
     val promo = uiState.promo
@@ -889,6 +895,20 @@ private fun PromoCodeCard(
                 }
             }
 
+            if (promo != null) {
+                TextButton(
+                    onClick = onRemove,
+                    enabled = !uiState.isApplyingPromo && !uiState.isPlacingOrder,
+                    modifier = Modifier.testTag("promo_remove")
+                ) {
+                    Text(
+                        if (isArabic) "إزالة الكود ${promo.code}" else "Remove code ${promo.code}",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
             when {
                 uiState.promoError != null -> PromoStatus(uiState.promoError, Color(0xFFB3261E), Color(0xFFFDECEA))
                 promo != null -> PromoStatus(
@@ -914,11 +934,16 @@ private fun PromoCodeCard(
                         Text(if (isArabic) "تسجيل الدخول" else "Sign in", color = Primary, fontWeight = FontWeight.Bold)
                     }
                 }
-                !isLoggedIn -> Text(
-                    text = if (isArabic) "تحتاجين حساب لاستخدام كود الخصم." else "You need an account to use a promo code.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
-                )
+                !isLoggedIn -> Column {
+                    Text(
+                        text = if (isArabic) "سجّلي الدخول لاستخدام كود الخصم ونقاطك." else "Sign in to use a promo code or your points.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    TextButton(onClick = onSignIn) {
+                        Text(if (isArabic) "تسجيل الدخول" else "Sign in", color = Primary, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }

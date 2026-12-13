@@ -63,6 +63,11 @@ class OrderRepositoryTest {
             return GuestOrderResponseDto(order = OrderDto(id = 2))
         }
 
+        override suspend fun removePromoCode(): DataEnvelope<CartDto> {
+            calls += "promo removed"
+            return DataEnvelope(CartDto())
+        }
+
         override suspend fun getOrders() = PaginatedEnvelope<OrderDto>()
 
         override suspend fun getPoints() = DataEnvelope(
@@ -89,6 +94,15 @@ class OrderRepositoryTest {
             listOf("remove 7", "add 4x1", "promo WHEEL-ABC234", "remove 7", "add 4x1", "order"),
             calls
         )
+    }
+
+    @Test
+    fun `a promo code can be taken off the server cart`() = runBlocking {
+        session.saveSession("token", AuthUser(1, "Mona", "m@gmail.com", ""))
+
+        repository.removePromo().getOrThrow()
+
+        assertEquals(listOf("promo removed"), calls)
     }
 
     @Test

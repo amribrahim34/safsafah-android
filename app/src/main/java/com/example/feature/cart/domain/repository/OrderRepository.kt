@@ -17,6 +17,12 @@ interface OrderRepository {
     /** Checks a promo code against the cart and keeps it for the next order. Signed-in users only. */
     suspend fun applyPromo(code: String, items: List<CartItem>): Result<PromoQuote>
 
+    /** The code still on the server cart (applied here earlier or on the website); null if none. */
+    suspend fun getAppliedPromo(): Result<String?>
+
+    /** Takes the promo code off the server cart. */
+    suspend fun removePromo(): Result<Unit>
+
     /** The signed-in customer's loyalty points; null for guests. */
     suspend fun getPoints(): Result<PointsInfo?>
 

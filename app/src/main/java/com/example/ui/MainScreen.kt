@@ -375,6 +375,7 @@ fun MainScreen(
                                 initialPhone = authState.user?.mobile.orEmpty(),
                                 initialCode = cartViewModel.savedCode(),
                                 onApplyPromo = cartViewModel::applyPromo,
+                                onRemovePromo = cartViewModel::removePromo,
                                 onUsePointsChange = cartViewModel::setUsePoints,
                                 onSignIn = {
                                     returnToCheckout = true

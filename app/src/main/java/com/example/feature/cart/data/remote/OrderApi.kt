@@ -35,6 +35,9 @@ interface OrderApi {
     @POST("cart/promo-code")
     suspend fun applyPromoCode(@Body request: PromoCodeRequestDto): DataEnvelope<CartDto>
 
+    @DELETE("cart/promo-code")
+    suspend fun removePromoCode(): DataEnvelope<CartDto>
+
     /** The signed-in customer's loyalty points: balance, value and rules. */
     @GET("points")
     suspend fun getPoints(): DataEnvelope<PointsSummaryDto>

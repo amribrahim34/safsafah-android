@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 data class CartUiState(
     val cartItems: List<CartItem> = emptyList(),
@@ -183,6 +184,7 @@ class CartViewModel(
     fun beginCheckout() {
         resetCheckout()
         loadPoints()
+        restorePromo()
         Analytics.beginCheckout(analyticsItems())
     }
 
@@ -216,26 +218,64 @@ class CartViewModel(
             return
         }
         _uiState.value = _uiState.value.copy(isApplyingPromo = true, promoError = null, promoNeedsLogin = false)
-        viewModelScope.launch {
-            placeOrderUseCase.applyPromo(code, items)
-                .onSuccess { quote ->
-                    _uiState.value = _uiState.value.copy(isApplyingPromo = false, promo = quote)
-                }
-                .onFailure { err ->
-                    _uiState.value = _uiState.value.copy(
+        viewModelScope.launch { quotePromo(code, items) }
+    }
+
+    private suspend fun quotePromo(code: String, items: List<CartItem>, dropIfRejected: Boolean = false) {
+        placeOrderUseCase.applyPromo(code, items)
+            .onSuccess { quote ->
+                _uiState.update { it.copy(isApplyingPromo = false, promo = quote) }
+            }
+            .onFailure { err ->
+                // A dead code left on the server cart would make the order itself fail.
+                if (dropIfRejected && err is HttpException && err.code() == 422) placeOrderUseCase.removePromo()
+                // A rejected new code leaves the earlier one on the server, so it stays shown.
+                _uiState.update {
+                    it.copy(
                         isApplyingPromo = false,
-                        promo = null,
                         promoError = err.toUserMessage(
                             AppLanguage.text("الكود غير صالح أو منتهي.", "This code is invalid or expired.")
                         )
                     )
+                }
+            }
+    }
+
+    /** Shows a code already on the server cart, so it is not applied unseen and can be removed. */
+    private fun restorePromo() {
+        val state = _uiState.value
+        if (!sessionManager.isLoggedIn || state.promo != null || state.isApplyingPromo || state.cartItems.isEmpty()) return
+        _uiState.update { it.copy(isApplyingPromo = true, promoError = null) }
+        viewModelScope.launch {
+            val code = placeOrderUseCase.appliedPromo().getOrNull()
+            if (code == null) _uiState.update { it.copy(isApplyingPromo = false) }
+            else quotePromo(code, state.cartItems, dropIfRejected = true)
+        }
+    }
+
+    fun removePromo() {
+        if (_uiState.value.isApplyingPromo || _uiState.value.isPlacingOrder) return
+        _uiState.update { it.copy(isApplyingPromo = true, promoError = null) }
+        viewModelScope.launch {
+            placeOrderUseCase.removePromo()
+                .onSuccess { _uiState.update { it.copy(isApplyingPromo = false, promo = null) } }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isApplyingPromo = false,
+                            promoError = err.toUserMessage(
+                                AppLanguage.text("ما قدرناش نشيل الكود، حاولي تاني.", "Could not remove the code. Try again.")
+                            )
+                        )
+                    }
                 }
         }
     }
 
     fun checkout(name: String, address: String, phone: String, notes: String? = null) {
         val items = _uiState.value.cartItems
-        if (items.isEmpty() || _uiState.value.isPlacingOrder) return
+        // A running promo request is rebuilding the server cart; ordering now would double it.
+        if (items.isEmpty() || _uiState.value.isPlacingOrder || _uiState.value.isApplyingPromo) return
 
         val analyticsItems = analyticsItems()
         Analytics.addPaymentInfo("cod", analyticsItems)

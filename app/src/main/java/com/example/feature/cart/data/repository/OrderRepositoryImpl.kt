@@ -59,6 +59,16 @@ class OrderRepositoryImpl(
         PromoQuote(code = cart.promoCode ?: code.trim(), subtotal = cart.subtotal, discount = cart.discountAmount)
     }
 
+    override suspend fun getAppliedPromo(): Result<String?> = runCatching {
+        if (!sessionManager.isLoggedIn) return@runCatching null
+        orderApi.getCart().data.promoCode
+    }
+
+    override suspend fun removePromo(): Result<Unit> = runCatching {
+        orderApi.removePromoCode()
+        Unit
+    }
+
     private fun List<CartItem>.toLines(): List<Pair<Int, Int>> {
         val lines = mapNotNull { item -> item.productId.toIntOrNull()?.let { it to item.qty } }
         require(lines.isNotEmpty()) { "Your cart is empty." }
