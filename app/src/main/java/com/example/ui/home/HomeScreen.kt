@@ -2,12 +2,12 @@ package com.example.ui.home
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,12 +59,20 @@ fun HomeScreen(
         filters: CatalogFilters
     ) {
         if (items.isEmpty()) return
-        item(key) {
-            Column(Modifier.fillMaxWidth().background(SectionBg).padding(bottom = 24.dp)) {
+        item(key, contentType = "sectionHeader") {
+            Box(Modifier.fillMaxWidth().background(SectionBg)) {
                 SectionHeader(AppLanguage.text(titleAr, titleEn), AppLanguage.text("المزيد", "View all")) {
                     onShowCatalog(filters)
                 }
-                ProductPairs(items, favoriteIds, actions)
+            }
+        }
+        val rows = items.chunked(2)
+        itemsIndexed(rows, key = { index, _ -> "$key-$index" }, contentType = { _, _ -> "productRow" }) { index, row ->
+            Box(
+                Modifier.fillMaxWidth().background(SectionBg)
+                    .padding(bottom = if (index == rows.lastIndex) 24.dp else 12.dp)
+            ) {
+                ProductPairs(row, favoriteIds, actions)
             }
         }
     }
@@ -111,12 +118,15 @@ fun HomeScreen(
         products("new", "وصل حديثًا", "New arrivals", uiState.newArrivals, CatalogFilters())
 
         if (uiState.homeCategories.isNotEmpty()) {
-            item("categories") {
-                Column(Modifier.padding(bottom = 16.dp)) {
-                    SectionHeader(AppLanguage.text("تسوق حسب الفئة", "Shop by category"), AppLanguage.text("الكل", "View all")) {
-                        onShowCatalog(CatalogFilters())
-                    }
-                    CategoryGrid(uiState.homeCategories) { onShowCatalog(CatalogFilters(categoryIds = setOf(it.id))) }
+            item("categories", contentType = "sectionHeader") {
+                SectionHeader(AppLanguage.text("تسوق حسب الفئة", "Shop by category"), AppLanguage.text("الكل", "View all")) {
+                    onShowCatalog(CatalogFilters())
+                }
+            }
+            val rows = uiState.homeCategories.chunked(3)
+            itemsIndexed(rows, key = { index, _ -> "categories-$index" }, contentType = { _, _ -> "categoryRow" }) { index, row ->
+                Box(Modifier.padding(bottom = if (index == rows.lastIndex) 16.dp else 10.dp)) {
+                    CategoryRow(row) { onShowCatalog(CatalogFilters(categoryIds = setOf(it.id))) }
                 }
             }
         }
@@ -136,12 +146,15 @@ fun HomeScreen(
         )
 
         if (uiState.homeBrands.isNotEmpty()) {
-            item("brands") {
-                Column(Modifier.padding(bottom = 16.dp)) {
-                    SectionHeader(AppLanguage.text("تسوق حسب العلامة التجارية", "Shop by brand"), AppLanguage.text("الكل", "View all")) {
-                        onShowCatalog(CatalogFilters())
-                    }
-                    BrandGrid(uiState.homeBrands) { onShowCatalog(CatalogFilters(brandIds = setOf(it.id))) }
+            item("brands", contentType = "sectionHeader") {
+                SectionHeader(AppLanguage.text("تسوق حسب العلامة التجارية", "Shop by brand"), AppLanguage.text("الكل", "View all")) {
+                    onShowCatalog(CatalogFilters())
+                }
+            }
+            val rows = uiState.homeBrands.chunked(2)
+            itemsIndexed(rows, key = { index, _ -> "brands-$index" }, contentType = { _, _ -> "brandRow" }) { index, row ->
+                Box(Modifier.padding(bottom = if (index == rows.lastIndex) 16.dp else 12.dp)) {
+                    BrandRow(row) { onShowCatalog(CatalogFilters(brandIds = setOf(it.id))) }
                 }
             }
         }
@@ -163,8 +176,9 @@ fun HomeScreen(
 
 @Composable
 private fun Banner(@DrawableRes image: Int, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Image(
-        painter = painterResource(image),
+    // Coil decodes these large pictures off the main thread; painterResource would stall the scroll.
+    AsyncImage(
+        model = image,
         contentDescription = description,
         contentScale = ContentScale.FillWidth,
         // The art is 1080x1935; fixing the ratio stops the page jumping while it decodes.
@@ -193,10 +207,8 @@ private fun SectionHeader(title: String, action: String, onAction: () -> Unit) {
 }
 
 @Composable
-private fun CategoryGrid(categories: List<Category>, onSelect: (Category) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        categories.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun CategoryRow(row: List<Category>, onSelect: (Category) -> Unit) {
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { category ->
                     Box(
                         Modifier
@@ -226,15 +238,11 @@ private fun CategoryGrid(categories: List<Category>, onSelect: (Category) -> Uni
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
-        }
-    }
 }
 
 @Composable
-private fun BrandGrid(brands: List<Brand>, onSelect: (Brand) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        brands.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun BrandRow(row: List<Brand>, onSelect: (Brand) -> Unit) {
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { brand ->
                     Surface(
                         onClick = { onSelect(brand) },
@@ -259,8 +267,6 @@ private fun BrandGrid(brands: List<Brand>, onSelect: (Brand) -> Unit) {
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
-        }
-    }
 }
 
 @Composable
