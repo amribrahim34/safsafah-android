@@ -148,6 +148,8 @@ fun MainScreen(
         // Feedback comes from CartEvent (top toast) and the button switching to its "in cart" state.
     }
 
+    var focusSearch by remember { mutableStateOf(false) }
+
     fun startCheckout() {
         cartViewModel.beginCheckout()
         // An open product page covers every screen, so close it first.
@@ -275,7 +277,11 @@ fun MainScreen(
                             cartCount = cartCount,
                             onMenu = { openDrawer(cart = false) },
                             onHome = { currentScreen = Screen.Home },
-                            onSearch = { currentScreen = Screen.Products },
+                            onSearch = {
+                                activeProductId = null
+                                focusSearch = true
+                                currentScreen = Screen.Products
+                            },
                             onCart = { openDrawer(cart = true) }
                         )
                     }
@@ -402,7 +408,9 @@ fun MainScreen(
                                 onFiltersChanged = productViewModel::updateFilters,
                                 onOpenQuiz = { navigate(Screen.Quiz) },
                                 onLoadMore = productViewModel::loadMore,
-                                onRetry = productViewModel::refresh
+                                onRetry = productViewModel::refresh,
+                                focusSearch = focusSearch,
+                                onSearchFocused = { focusSearch = false }
                             )
                             Screen.Favorites -> FavoritesScreen(uiState = productUiState, actions = actions)
                             Screen.Quiz -> QuizScreen(
