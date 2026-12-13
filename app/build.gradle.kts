@@ -76,6 +76,13 @@ android {
     debug {
       // Uses the default auto-generated debug keystore (~/.android/debug.keystore)
     }
+    // For trying the app on a phone: as fast as a release (not debuggable, R8), but signed with
+    // the debug key, so it installs without the upload keystore. ./gradlew assemblePreview
+    create("preview") {
+      initWith(getByName("release"))
+      signingConfig = signingConfigs.getByName("debug")
+      matchingFallbacks += "release"
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
@@ -86,6 +93,9 @@ android {
     buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
+  // The activity is a ComponentActivity, not a Fragment one; this check only sees the old
+  // fragment library that a dependency pulls in.
+  lint { disable += "InvalidFragmentVersionForActivityResult" }
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files

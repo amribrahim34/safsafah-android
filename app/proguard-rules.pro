@@ -32,11 +32,15 @@
 -keep class com.example.feature.**.data.remote.** { *; }
 -keep class com.example.feature.giftwheel.*Dto { *; }
 
+-keep @com.squareup.moshi.JsonClass class * { *; }
+
 # --- Credential Manager / Google Sign-In (per androidx.credentials docs) ---
 -if class androidx.credentials.CredentialManager
 -keep class androidx.credentials.playservices.** {
   *;
 }
+
+-keep class com.google.android.libraries.identity.googleid.** { *; }
 
 # Analytics reports screens by class name (Screen.Home -> "Home"); keep those names readable.
 -keepnames class com.example.ui.Screen
