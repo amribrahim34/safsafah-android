@@ -73,6 +73,8 @@ class GiftWheelViewModel(
                 api.spin(SpinRequestDto(email = email.trim().ifBlank { null }, mobile = mobile.trim().ifBlank { null }))
             }.onSuccess { response ->
                 response.data.code?.let { codeStore.code = it }
+                // Don't keep offering a code at checkout that no longer works.
+                if (response.data.codeStatus == "used" || response.data.codeStatus == "expired") codeStore.code = null
                 _uiState.update { it.copy(isSubmitting = false, result = response.data, message = response.message) }
             }.onFailure { err ->
                 _uiState.update { it.copy(isSubmitting = false, error = err.toUserMessage()) }

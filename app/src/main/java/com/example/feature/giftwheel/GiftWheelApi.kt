@@ -41,5 +41,7 @@ data class SpinResultDto(
     val won: Boolean = false,
     @Json(name = "slice_index") val sliceIndex: Int? = null,
     val code: String? = null,
+    /** "used" or "expired" when a won code can no longer be used. */
+    @Json(name = "code_status") val codeStatus: String? = null,
     @Json(name = "expires_at") val expiresAt: String? = null
 )
