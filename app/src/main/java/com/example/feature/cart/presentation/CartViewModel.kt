@@ -15,6 +15,7 @@ import com.example.feature.giftwheel.WonCodeStore
 import com.example.core.network.toUserMessage
 import com.example.core.session.SessionManager
 import com.example.feature.cart.domain.model.CartItem
+import com.example.feature.product.domain.model.Product
 import com.example.feature.cart.domain.model.CheckoutInfo
 import com.example.feature.cart.domain.usecase.GetCartUseCase
 import com.example.feature.cart.domain.usecase.AddToCartUseCase
@@ -63,6 +64,9 @@ data class CartUiState(
 sealed interface CartEvent {
     data class Added(val nameAr: String, val nameEn: String) : CartEvent
     data object AddFailed : CartEvent
+
+    /** A whole routine went into the cart: [added] new products, [alreadyThere] it already had, [soldOut] left out. */
+    data class RoutineAdded(val added: Int, val alreadyThere: Int, val soldOut: Int) : CartEvent
 }
 
 class CartViewModel(
@@ -146,6 +150,37 @@ class CartViewModel(
             _uiState.update { it.copy(addingIds = it.addingIds - productId) }
             result.exceptionOrNull()?.let { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }
             _events.tryEmit(if (result.isSuccess) CartEvent.Added(nameAr, nameEn) else CartEvent.AddFailed)
+        }
+    }
+
+    /**
+     * Puts every product of a routine in the cart once. Products already in the cart keep their
+     * quantity, and [soldOut] (counted by the caller) only shapes the message.
+     */
+    fun addProducts(products: List<Product>, soldOut: Int = 0) {
+        val inCart = _uiState.value.quantities.keys
+        val (already, fresh) = products.partition { it.id in inCart }
+        viewModelScope.launch {
+            val failed = fresh.count { product ->
+                runCatching {
+                    addToCartUseCase(
+                        CartItem(
+                            productId = product.id,
+                            productNameAr = product.nameAr,
+                            productNameEn = product.nameEn,
+                            price = product.price,
+                            qty = 1,
+                            imageUrl = product.imageUrl,
+                            brandAr = product.brandAr,
+                            brandEn = product.brandEn
+                        )
+                    )
+                }.onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }.isFailure
+            }
+            _events.tryEmit(
+                if (failed > 0 && failed == fresh.size) CartEvent.AddFailed
+                else CartEvent.RoutineAdded(added = fresh.size - failed, alreadyThere = already.size, soldOut = soldOut)
+            )
         }
     }
 

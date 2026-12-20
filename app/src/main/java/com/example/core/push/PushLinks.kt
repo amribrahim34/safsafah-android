@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
 sealed class PushDestination {
     data class Product(val selector: String) : PushDestination()
     data object Products : PushDestination()
+    data object Routines : PushDestination()
+    data class Routine(val slug: String) : PushDestination()
     data object Cart : PushDestination()
     data object Quiz : PushDestination()
     data object Account : PushDestination()
@@ -57,6 +59,9 @@ object PushLinks {
             null -> PushDestination.Home
             "products", "product" -> segments.getOrNull(1)?.let { PushDestination.Product(Uri.decode(it)) }
                 ?: PushDestination.Products
+            "routines" -> PushDestination.Routines
+            "routine" -> segments.getOrNull(1)?.let { PushDestination.Routine(Uri.decode(it)) }
+                ?: PushDestination.Routines
             "cart" -> PushDestination.Cart
             "quiz", "beauty-profile", "skin-quiz" -> PushDestination.Quiz
             "account", "profile", "orders" -> PushDestination.Account

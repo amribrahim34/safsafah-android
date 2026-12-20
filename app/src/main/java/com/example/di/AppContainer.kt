@@ -27,6 +27,8 @@ import com.example.feature.product.data.repository.ProductRepositoryImpl
 import com.example.feature.product.domain.repository.ProductRepository
 import com.example.feature.product.domain.usecase.GetProductDetailsUseCase
 import com.example.feature.product.domain.usecase.GetProductsUseCase
+import com.example.feature.routine.data.RoutineRepository
+import com.example.feature.quiz.QuizDraftStore
 
 /**
  * Manual dependency-injection container. Owns the singletons (database, session,
@@ -62,6 +64,9 @@ class AppContainer(private val context: Context) {
     val orderRepository: OrderRepository by lazy {
         OrderRepositoryImpl(apiClient.orderApi, sessionManager)
     }
+
+    val routineRepository: RoutineRepository by lazy { RoutineRepository(apiClient.routineApi) }
+    val quizDraftStore: QuizDraftStore by lazy { QuizDraftStore(context) }
 
     val beautyProfileApi get() = apiClient.beautyProfileApi
     val collaboratorApi get() = apiClient.collaboratorApi

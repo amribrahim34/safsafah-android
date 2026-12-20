@@ -85,6 +85,7 @@ fun HomeScreen(
     actions: CardActions,
     onShowCatalog: (CatalogFilters) -> Unit,
     onOpenQuiz: () -> Unit,
+    onOpenRoutines: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -181,8 +182,10 @@ fun HomeScreen(
                     Block.RoutineBanner -> item("banner_routine") {
                         Banner(
                             R.drawable.banner_routine,
-                            AppLanguage.text("روتينك الكامل في ٣ خطوات، شوفي الروتينات", "Your complete routine in 3 steps")
-                        ) { onShowCatalog(CatalogFilters()) }
+                            AppLanguage.text("روتينك الكامل في 3 خطوات، شوفي الروتينات", "Your complete routine in 3 steps"),
+                            Modifier.testTag("home_routine_banner"),
+                            onOpenRoutines
+                        )
                     }
                     Block.BestSellers -> {
                         extras.forEach { productRow(it.key, it.title(isArabic), it.products, it.filters) }

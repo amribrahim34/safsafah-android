@@ -6,23 +6,29 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.SafsafahApplication
+import com.example.core.session.SessionManager
 import com.example.feature.beautyprofile.data.remote.BeautyProfileApi
 import com.example.feature.beautyprofile.data.remote.StoreBeautyProfileDto
 import com.example.feature.product.domain.model.CatalogFilters
 import com.example.feature.product.domain.model.FilterOption
 import com.example.feature.product.domain.model.Product
 import com.example.feature.product.domain.repository.ProductRepository
+import com.example.feature.routine.data.RoutineRepository
+import com.example.feature.routine.domain.RoutineSummary
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 const val QUIZ_STEPS = 3
 const val ALLERGIES_MAX = 200
 private const val PREVIEW_COUNT = 4
+private const val ROUTINE_PREVIEW_COUNT = 3
 private const val AUTO_ADVANCE_MS = 260L
 
 /**
@@ -45,6 +51,9 @@ data class QuizAnswers(
     val avoidedIds: Set<Int> = emptySet(),
     val allergies: String = ""
 ) {
+    /** Enough to match products: a skin type and at least one concern. */
+    fun isComplete(): Boolean = skinTypeId != null && concernIds.isNotEmpty()
+
     /** The first two steps need an answer; ingredients are optional. */
     fun canLeave(step: Int): Boolean = when (step) {
         0 -> skinTypeId != null
@@ -76,18 +85,47 @@ data class QuizUiState(
     val saved: Boolean = false,
     val saving: Boolean = false,
     val saveFailed: Boolean = false,
-    val matches: QuizMatches = QuizMatches.Loading
+    val matches: QuizMatches = QuizMatches.Loading,
+    /** Routines that suit the answers; empty while loading, when none fit, or when the request fails. */
+    val routines: List<RoutineSummary> = emptyList()
 )
 
 class QuizViewModel(
     private val productRepository: ProductRepository,
-    private val profileApi: BeautyProfileApi
+    private val profileApi: BeautyProfileApi,
+    private val routineRepository: RoutineRepository,
+    private val draftStore: QuizDraftStore,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(QuizUiState())
+    private val _uiState = MutableStateFlow(restoreDraft())
     val uiState: StateFlow<QuizUiState> = _uiState.asStateFlow()
 
     private var matchJob: Job? = null
+    private var advanceJob: Job? = null
+
+    init {
+        if (_uiState.value.showResults) loadMatches()
+        // A guest's finished quiz waits on the phone; the moment they sign in or register it goes
+        // to their account (and again on the next launch, if the first try failed).
+        viewModelScope.launch {
+            sessionManager.authState.map { it.isLoggedIn }.distinctUntilChanged().collect { loggedIn ->
+                val state = _uiState.value
+                if (loggedIn && state.showResults && !state.saved && state.answers.isComplete()) finish()
+            }
+        }
+    }
+
+    /** The answers a guest left on the phone, if any: a finished quiz reopens on its results. */
+    private fun restoreDraft(): QuizUiState {
+        val draft = draftStore.read() ?: return QuizUiState()
+        return QuizUiState(answers = draft.answers, step = draft.step, showResults = draft.finished)
+    }
+
+    private fun persistDraft() {
+        val state = _uiState.value
+        draftStore.write(QuizDraft(state.answers, state.step, finished = state.showResults))
+    }
 
     fun loadOptions() {
         if (_uiState.value.options != null) return
@@ -116,9 +154,11 @@ class QuizViewModel(
     fun selectSkinType(id: Int) {
         answer { it.copy(skinTypeId = id) }
         // Wait a beat so the choice is seen before the next question.
-        viewModelScope.launch {
+        advanceJob?.cancel()
+        advanceJob = viewModelScope.launch {
             delay(AUTO_ADVANCE_MS)
             _uiState.update { if (it.step == 0) it.copy(step = 1) else it }
+            persistDraft()
         }
     }
 
@@ -133,18 +173,24 @@ class QuizViewModel(
 
     fun setAllergies(text: String) = answer { it.copy(allergies = text.take(ALLERGIES_MAX)) }
 
-    fun goToStep(step: Int) =
+    fun goToStep(step: Int) {
         _uiState.update { it.copy(step = step.coerceIn(0, QUIZ_STEPS - 1), saveFailed = false) }
+        persistDraft()
+    }
 
-    /** Saves the profile for a signed-in shopper, then shows the matching products. */
-    fun finish(isLoggedIn: Boolean) {
+    /**
+     * Shows the matching products. A signed-in shopper's answers are saved to their profile first;
+     * a guest's stay on the phone until they sign in.
+     */
+    fun finish() {
         val answers = _uiState.value.answers
         val skinTypeId = answers.skinTypeId ?: return goToStep(0)
         if (answers.concernIds.isEmpty()) return goToStep(1)
         if (_uiState.value.saving) return
 
-        if (!isLoggedIn) {
+        if (!sessionManager.isLoggedIn) {
             _uiState.update { it.copy(showResults = true, saved = false) }
+            persistDraft()
             loadMatches()
             return
         }
@@ -162,6 +208,8 @@ class QuizViewModel(
                 )
             }.onSuccess {
                 _uiState.update { it.copy(saving = false, saved = true, showResults = true) }
+                // The account has the answers now; nothing is left to wait on.
+                draftStore.clear()
                 loadMatches()
             }.onFailure {
                 _uiState.update { it.copy(saving = false, saveFailed = true) }
@@ -194,15 +242,32 @@ class QuizViewModel(
             }
             _uiState.update { it.copy(matches = result) }
         }
+        // Routines are a bonus under the products: a failure just leaves them out.
+        viewModelScope.launch {
+            val routines = routineRepository.list(
+                target = RoutineSummary.TARGET_SKIN,
+                skinTypeIds = setOf(skinTypeId),
+                skinConcernIds = state.answers.concernIds,
+                limit = ROUTINE_PREVIEW_COUNT
+            ).getOrDefault(emptyList())
+            _uiState.update { it.copy(routines = routines) }
+        }
     }
 
     fun retake() {
         matchJob?.cancel()
+        advanceJob?.cancel()
+        draftStore.clear()
         _uiState.update { QuizUiState(options = it.options) }
     }
 
-    private fun answer(change: (QuizAnswers) -> QuizAnswers) =
+    /** Forgets everything, e.g. when the shopper signs out of the phone. */
+    fun reset() = retake()
+
+    private fun answer(change: (QuizAnswers) -> QuizAnswers) {
         _uiState.update { it.copy(answers = change(it.answers), saveFailed = false) }
+        persistDraft()
+    }
 
     private fun Set<Int>.toggle(id: Int) = if (id in this) this - id else this + id
 
@@ -210,7 +275,13 @@ class QuizViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as SafsafahApplication
-                QuizViewModel(app.container.productRepository, app.container.beautyProfileApi)
+                QuizViewModel(
+                    productRepository = app.container.productRepository,
+                    profileApi = app.container.beautyProfileApi,
+                    routineRepository = app.container.routineRepository,
+                    draftStore = app.container.quizDraftStore,
+                    sessionManager = app.container.sessionManager
+                )
             }
         }
     }

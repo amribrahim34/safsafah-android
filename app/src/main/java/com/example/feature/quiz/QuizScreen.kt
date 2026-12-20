@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.example.core.AppLanguage
 import com.example.feature.product.domain.model.CatalogFilters
 import com.example.feature.product.domain.model.FilterOption
+import com.example.feature.routine.domain.RoutineSummary
+import com.example.feature.routine.presentation.RoutineMatchesSection
 import com.example.ui.components.CardActions
 import com.example.ui.components.ProductPairs
 import com.example.ui.components.layoutBleed
@@ -42,6 +44,8 @@ fun QuizScreen(
     actions: CardActions,
     onSeeAll: (CatalogFilters) -> Unit,
     onSignIn: () -> Unit,
+    onOpenRoutine: (RoutineSummary) -> Unit,
+    onSeeRoutines: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -49,10 +53,7 @@ fun QuizScreen(
 
     LaunchedEffect(Unit) { viewModel.loadOptions() }
     LaunchedEffect(state.step, state.showResults) { scroll.scrollTo(0) }
-    // Signing in from the results saves the profile the shopper just filled in.
-    LaunchedEffect(isLoggedIn) {
-        if (isLoggedIn && state.showResults && !state.saved) viewModel.finish(true)
-    }
+    // Signing in saves the answers a guest left on the phone: the view model watches the session.
     BackHandler(enabled = !state.showResults && state.step > 0) { viewModel.goToStep(state.step - 1) }
 
     val options = state.options
@@ -69,7 +70,9 @@ fun QuizScreen(
                     Spacer(Modifier.height(12.dp))
                     Text(AppLanguage.text("جاري تحميل الأسئلة...", "Loading the questions..."), color = TextSecondary)
                 }
-                state.showResults -> Results(state, options, isLoggedIn, favoriteIds, actions, viewModel, onSeeAll, onSignIn)
+                state.showResults -> Results(
+                    state, options, isLoggedIn, favoriteIds, actions, viewModel, onSeeAll, onSignIn, onOpenRoutine, onSeeRoutines
+                )
                 else -> {
                     if (state.step == 0) Intro()
                     Progress(state, viewModel::goToStep)
@@ -83,7 +86,7 @@ fun QuizScreen(
         }
         if (options != null && !state.showResults) {
             QuizNavigation(state, isLoggedIn, onBack = { viewModel.goToStep(state.step - 1) }, onNext = {
-                if (state.step < QUIZ_STEPS - 1) viewModel.goToStep(state.step + 1) else viewModel.finish(isLoggedIn)
+                if (state.step < QUIZ_STEPS - 1) viewModel.goToStep(state.step + 1) else viewModel.finish()
             })
         }
     }
@@ -105,7 +108,7 @@ private fun Intro() {
     Spacer(Modifier.height(6.dp))
     Text(
         AppLanguage.text(
-            "٣ أسئلة سريعة في حوالي ٣٠ ثانية، وبعدها نرشح لك منتجات تناسب بشرتك.",
+            "3 أسئلة سريعة في حوالي 30 ثانية، وبعدها نرشح لك منتجات تناسب بشرتك.",
             "Three quick questions, about 30 seconds. We'll match you with products that suit your skin."
         ),
         color = TextSecondary
@@ -333,7 +336,9 @@ private fun ColumnScope.Results(
     actions: CardActions,
     viewModel: QuizViewModel,
     onSeeAll: (CatalogFilters) -> Unit,
-    onSignIn: () -> Unit
+    onSignIn: () -> Unit,
+    onOpenRoutine: (RoutineSummary) -> Unit,
+    onSeeRoutines: () -> Unit
 ) {
     val isArabic = AppLanguage.isArabic
     val answers = state.answers
@@ -437,20 +442,48 @@ private fun ColumnScope.Results(
         }
     }
 
+    RoutineMatchesSection(state.routines, onOpenRoutine, onSeeRoutines)
+
     TextButton(onClick = viewModel::retake, modifier = Modifier.align(Alignment.CenterHorizontally)) {
         Text(AppLanguage.text("أعد الاختبار", "Retake the quiz"), fontWeight = FontWeight.Bold)
     }
 
     if (!isLoggedIn) {
-        Surface(shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Divider), color = Color.White) {
+        // A guest's answers wait on the phone; an account keeps them and ranks products for them.
+        Surface(shape = RoundedCornerShape(20.dp), color = PrimaryLight, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(AppLanguage.text("سجّل الدخول لحفظ هذا الملف", "Sign in to save this profile"),
-                    fontWeight = FontWeight.Bold, color = Ink)
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onSignIn) { Text(AppLanguage.text("سجّل الدخول للحفظ", "Sign in to save")) }
+                Text(
+                    AppLanguage.text("احفظ ملف بشرتك", "Keep your skin profile"),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Ink
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    AppLanguage.text(
+                        "إجاباتك محفوظة على هذا الهاتف. سجّل الدخول أو أنشئ حسابًا لتُحفظ في ملفك وتحصل على ترشيحات أدق.",
+                        "Your answers are saved on this phone. Sign in or create an account to keep them in your profile and get better matches."
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onSignIn,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("quiz_sign_in")
+                ) { Text(AppLanguage.text("سجّل الدخول أو أنشئ حسابًا", "Sign in or create an account"), fontWeight = FontWeight.Bold) }
             }
         }
+    } else if (state.saving) {
+        Text(AppLanguage.text("جاري حفظ ملفك...", "Saving your profile..."), color = TextSecondary,
+            modifier = Modifier.align(Alignment.CenterHorizontally))
     } else if (state.saveFailed) {
-        Button(onClick = { viewModel.finish(true) }) { Text(AppLanguage.text("إعادة حفظ الملف", "Save again")) }
+        Text(
+            AppLanguage.text("تعذر حفظ ملفك. تحقق من الاتصال وحاول مرة أخرى.", "We couldn't save your profile. Check your connection and try again."),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button(onClick = viewModel::finish) { Text(AppLanguage.text("إعادة حفظ الملف", "Save again")) }
     }
 }

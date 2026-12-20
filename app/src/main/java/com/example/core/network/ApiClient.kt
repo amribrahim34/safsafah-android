@@ -10,6 +10,7 @@ import com.example.feature.collaborator.CollaboratorApi
 import com.example.feature.giftwheel.GiftWheelApi
 import com.example.feature.product.data.remote.ProductApi
 import com.example.feature.product.data.remote.WishlistApi
+import com.example.feature.routine.data.RoutineApi
 import com.squareup.moshi.Moshi
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -60,4 +61,5 @@ class ApiClient(sessionManager: SessionManager) {
     val giftWheelApi: GiftWheelApi = retrofit.create(GiftWheelApi::class.java)
     val collaboratorApi: CollaboratorApi = retrofit.create(CollaboratorApi::class.java)
     val deviceApi: DeviceApi = retrofit.create(DeviceApi::class.java)
+    val routineApi: RoutineApi = retrofit.create(RoutineApi::class.java)
 }

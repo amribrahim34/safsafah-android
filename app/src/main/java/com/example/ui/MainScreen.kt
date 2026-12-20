@@ -15,9 +15,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.Analytics
 import com.example.core.AppLanguage
+import com.example.core.Site
 import com.example.core.push.PushDestination
 import com.example.core.push.PushLinks
-import com.example.feature.auth.presentation.AuthScreen
+import com.example.feature.auth.presentation.AuthReason
+import com.example.feature.auth.presentation.AuthSheet
 import com.example.feature.auth.presentation.AuthViewModel
 import com.example.feature.cart.presentation.CartDrawerContent
 import com.example.feature.cart.presentation.CartEvent
@@ -35,8 +37,15 @@ import com.example.feature.product.presentation.ProductDetailsScreen
 import com.example.feature.product.presentation.ProductViewModel
 import com.example.feature.quiz.QuizScreen
 import com.example.feature.quiz.QuizViewModel
+import com.example.feature.routine.presentation.RoutineDetailScreen
+import com.example.feature.routine.presentation.RoutineViewModel
+import com.example.feature.routine.presentation.RoutinesScreen
 import com.example.ui.components.CardActions
 import com.example.ui.components.CartSnapshot
+import com.example.ui.components.ChatLauncher
+import com.example.ui.components.ChatSheet
+import com.example.ui.components.ShareSheet
+import com.example.ui.components.chatAvailable
 import com.example.ui.components.TopToastHost
 import com.example.ui.components.TopToastType
 import com.example.ui.components.rememberTopToastState
@@ -53,9 +62,9 @@ sealed class Screen {
     object Quiz : Screen()
     object Account : Screen()
     object Collaborate : Screen()
+    object Routines : Screen()
     object Cart : Screen()
     object Checkout : Screen()
-    object Auth : Screen()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,7 +76,8 @@ fun MainScreen(
     quizViewModel: QuizViewModel = viewModel(factory = QuizViewModel.Factory),
     collaboratorViewModel: CollaboratorViewModel = viewModel(factory = CollaboratorViewModel.Factory),
     authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory),
-    giftWheelViewModel: GiftWheelViewModel = viewModel(factory = GiftWheelViewModel.Factory)
+    giftWheelViewModel: GiftWheelViewModel = viewModel(factory = GiftWheelViewModel.Factory),
+    routineViewModel: RoutineViewModel = viewModel(factory = RoutineViewModel.Factory)
 ) {
     val context = LocalContext.current
     val isArabic = AppLanguage.isArabic
@@ -77,16 +87,23 @@ fun MainScreen(
     val authState by authViewModel.authState.collectAsState()
     val authUiState by authViewModel.uiState.collectAsState()
     val wheelState by giftWheelViewModel.uiState.collectAsState()
+    val routineList by routineViewModel.list.collectAsState()
+    val routineDetail by routineViewModel.detail.collectAsState()
     val isLoggedIn = authState.isLoggedIn
 
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
     var activeProductId by remember { mutableStateOf<String?>(null) }
+    // A routine's page opens over the screen it was opened from; back returns there.
+    var activeRoutineSlug by remember { mutableStateOf<String?>(null) }
+    // Signing in is a sheet over whatever the shopper is doing; the reason says why it opened.
+    var authReason by remember { mutableStateOf<AuthReason?>(null) }
+    // The share sheet (a product's or routine's page) and the chat window open over any screen.
+    var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
+    var chatOpen by remember { mutableStateOf(false) }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
     val toast = rememberTopToastState()
-    // Set when the shopper leaves checkout to sign in (e.g. to use a promo code), to come back after.
-    var returnToCheckout by remember { mutableStateOf(false) }
 
     // Cart results drop in as a toast at the top of the screen.
     LaunchedEffect(cartViewModel) {
@@ -96,6 +113,7 @@ fun MainScreen(
                     AppLanguage.text("تمت إضافة ${event.nameAr} إلى السلة", "${event.nameEn.ifBlank { "Item" }} added to cart"),
                     TopToastType.Success
                 )
+                is CartEvent.RoutineAdded -> toast.show(routineAddedMessage(event), TopToastType.Success, durationMs = 2_800)
                 CartEvent.AddFailed -> toast.show(
                     AppLanguage.text("تعذّرت الإضافة إلى السلة، حاولي مرة أخرى", "Couldn't add to cart. Please try again."),
                     TopToastType.Error
@@ -109,27 +127,32 @@ fun MainScreen(
     val onChangeQty: (Product, Int) -> Unit =
         remember(cartViewModel) { { p: Product, qty: Int -> cartViewModel.setQty(p.id, qty) } }
 
-    // Where signing in returns to.
-    var afterAuth by remember { mutableStateOf<Screen>(Screen.Home) }
-
     // The header slides away while scrolling; each new screen starts with it showing.
     val topBarScroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
     LaunchedEffect(currentScreen, activeProductId) { topBarScroll.state.heightOffset = 0f }
 
-    // When authentication succeeds, leave the auth screen and return to Home.
+    // When authentication succeeds the sheet closes and the shopper is right where they were.
     LaunchedEffect(authUiState.justAuthenticated) {
         if (authUiState.justAuthenticated) {
             authViewModel.consumeAuthenticatedEvent()
-            currentScreen = if (returnToCheckout && cartUiState.cartItems.isNotEmpty()) Screen.Checkout else afterAuth
-            returnToCheckout = false
+            val savedQuiz = authReason == AuthReason.SaveQuiz
+            authReason = null
+            toast.show(
+                if (savedQuiz) AppLanguage.text("تم تسجيل الدخول، وجارٍ حفظ ملف بشرتك", "Signed in, saving your skin profile")
+                else AppLanguage.text("تم تسجيل الدخول", "Signed in"),
+                TopToastType.Success
+            )
         }
     }
     LaunchedEffect(currentScreen) { Analytics.screen(currentScreen.javaClass.simpleName) }
 
-    BackHandler(enabled = drawerState.isOpen || activeProductId != null || currentScreen != Screen.Home) {
+    BackHandler(
+        enabled = drawerState.isOpen || activeProductId != null || activeRoutineSlug != null || currentScreen != Screen.Home
+    ) {
         when {
             drawerState.isOpen -> coroutineScope.launch { drawerState.close() }
             activeProductId != null -> activeProductId = null
+            activeRoutineSlug != null -> activeRoutineSlug = null
             else -> currentScreen = Screen.Home
         }
     }
@@ -168,14 +191,26 @@ fun MainScreen(
 
     fun navigate(screen: Screen) {
         activeProductId = null
-        returnToCheckout = false
-        if (screen == Screen.Auth) afterAuth = currentScreen.takeIf { it != Screen.Auth } ?: Screen.Home
+        activeRoutineSlug = null
         currentScreen = screen
+    }
+
+    /** Asks the shopper to sign in, in a sheet over the current screen, saying why. */
+    fun requestSignIn(reason: AuthReason) {
+        authViewModel.clearError()
+        authReason = reason
+    }
+
+    fun openRoutine(slug: String) {
+        if (slug.isBlank()) return
+        activeProductId = null
+        activeRoutineSlug = slug
     }
 
     fun signOut() {
         authViewModel.logout()
         collaboratorViewModel.reset()
+        quizViewModel.reset()
         currentScreen = Screen.Home
     }
 
@@ -194,6 +229,11 @@ fun MainScreen(
                 activeProductId = id
             }
             PushDestination.Products -> openCatalog()
+            PushDestination.Routines -> navigate(Screen.Routines)
+            is PushDestination.Routine -> {
+                navigate(Screen.Routines)
+                openRoutine(destination.slug)
+            }
             PushDestination.Cart -> navigate(Screen.Cart)
             PushDestination.Quiz -> navigate(Screen.Quiz)
             PushDestination.Account -> navigate(Screen.Account)
@@ -224,8 +264,9 @@ fun MainScreen(
 
     Localized {
       Box(Modifier.fillMaxSize()) {
-        val showChrome = activeProductId == null &&
-            currentScreen != Screen.Checkout && currentScreen != Screen.Auth
+        val showChrome = activeProductId == null && currentScreen != Screen.Checkout
+        // A routine's page has its own back row, but keeps the bottom bar.
+        val showTopBar = showChrome && activeRoutineSlug == null
 
         if (wheelState.isOpen) {
             GiftWheelDialog(
@@ -259,7 +300,7 @@ fun MainScreen(
         ) {
             Scaffold(
                 topBar = {
-                    if (showChrome) {
+                    if (showTopBar) {
                         SafsafahTopBar(
                             onHome = { navigate(Screen.Home) },
                             onSearch = {
@@ -279,15 +320,30 @@ fun MainScreen(
                     }
                 },
                 floatingActionButton = {
-                    if (showChrome && wheelState.isAvailable &&
+                    val settings = productUiState.settings
+                    // Not while ordering or taking the quiz, like the website. Pages with their own
+                    // bar along the bottom lift the button clear of it.
+                    val showChat = currentScreen != Screen.Checkout && currentScreen != Screen.Quiz &&
+                        chatAvailable(settings.whatsApp, settings.facebook)
+                    val showWheel = showChrome && wheelState.isAvailable &&
                         (currentScreen == Screen.Home || currentScreen == Screen.Products)
-                    ) {
-                        SmallFloatingActionButton(
-                            onClick = giftWheelViewModel::open,
-                            containerColor = PrimaryDark,
-                            modifier = Modifier.testTag("gift_wheel_button")
+                    if (showChat || showWheel) {
+                        val ownBottomBar = activeProductId != null || activeRoutineSlug != null || currentScreen == Screen.Cart
+                        Column(
+                            Modifier.padding(bottom = if (ownBottomBar) 80.dp else 0.dp),
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("🎁", fontSize = 24.sp)
+                            if (showWheel) {
+                                SmallFloatingActionButton(
+                                    onClick = giftWheelViewModel::open,
+                                    containerColor = PrimaryDark,
+                                    modifier = Modifier.testTag("gift_wheel_button")
+                                ) {
+                                    Text("🎁", fontSize = 24.sp)
+                                }
+                            }
+                            if (showChat) ChatLauncher(onClick = { chatOpen = true })
                         }
                     }
                 },
@@ -335,26 +391,32 @@ fun MainScreen(
                                 cartQty = cartSnapshot.qty(product.id),
                                 isAddingToCart = cartSnapshot.isAdding(product.id),
                                 onChangeQty = { qty -> onChangeQty(product, qty) },
-                                onViewCart = { openCartDrawer() }
+                                onViewCart = { openCartDrawer() },
+                                onShare = {
+                                    shareTarget = ShareTarget(
+                                        product.name(isArabic),
+                                        Site.productUrl(product.slug(isArabic))
+                                    )
+                                }
                             )
                         }
+                    } else if (activeRoutineSlug != null) {
+                        val slug = activeRoutineSlug.orEmpty()
+                        LaunchedEffect(slug) { routineViewModel.openDetail(slug) }
+                        RoutineDetailScreen(
+                            state = routineDetail,
+                            actions = actions,
+                            onBack = { activeRoutineSlug = null },
+                            onRetry = { routineViewModel.openDetail(slug) },
+                            onAddAll = { products, soldOut ->
+                                products.forEach { Analytics.addToCart(it.toAnalyticsItem()) }
+                                cartViewModel.addProducts(products, soldOut)
+                            },
+                            onViewCart = { openCartDrawer() },
+                            onShare = { title -> shareTarget = ShareTarget(title, Site.routineUrl(slug)) }
+                        )
                     } else {
                         when (currentScreen) {
-                            Screen.Auth -> AuthScreen(
-                                uiState = authUiState,
-                                isArabic = isArabic,
-                                onLogin = { id, pw -> authViewModel.login(id, pw) },
-                                onRegister = { name, email, phone, pw ->
-                                    authViewModel.register(name, email, phone, pw)
-                                },
-                                onSwitchMode = { authViewModel.switchMode(it) },
-                                onContinueAsGuest = {
-                                    currentScreen = if (returnToCheckout) Screen.Checkout else Screen.Home
-                                    returnToCheckout = false
-                                },
-                                onGoogleToken = authViewModel::loginWithGoogle,
-                                onGoogleError = authViewModel::showError
-                            )
                             Screen.Checkout -> CheckoutScreen(
                                 uiState = cartUiState,
                                 isArabic = isArabic,
@@ -370,10 +432,7 @@ fun MainScreen(
                                 onApplyPromo = cartViewModel::applyPromo,
                                 onRemovePromo = cartViewModel::removePromo,
                                 onUsePointsChange = cartViewModel::setUsePoints,
-                                onSignIn = {
-                                    returnToCheckout = true
-                                    currentScreen = Screen.Auth
-                                },
+                                onSignIn = { requestSignIn(AuthReason.Promo) },
                                 onDone = {
                                     cartViewModel.resetCheckout()
                                     currentScreen = Screen.Home
@@ -384,6 +443,7 @@ fun MainScreen(
                                 actions = actions,
                                 onShowCatalog = ::openCatalog,
                                 onOpenQuiz = { navigate(Screen.Quiz) },
+                                onOpenRoutines = { navigate(Screen.Routines) },
                                 onRetry = productViewModel::refresh
                             )
                             Screen.Products -> CatalogScreen(
@@ -405,12 +465,23 @@ fun MainScreen(
                                 favoriteIds = favoriteIds,
                                 actions = actions,
                                 onSeeAll = ::openCatalog,
-                                onSignIn = { navigate(Screen.Auth) }
+                                onSignIn = { requestSignIn(AuthReason.SaveQuiz) },
+                                onOpenRoutine = { openRoutine(it.slug(isArabic)) },
+                                onSeeRoutines = { navigate(Screen.Routines) }
                             )
+                            Screen.Routines -> {
+                                LaunchedEffect(Unit) { routineViewModel.loadList() }
+                                RoutinesScreen(
+                                    state = routineList,
+                                    onSelectTarget = routineViewModel::selectTarget,
+                                    onOpen = { openRoutine(it.slug(isArabic)) },
+                                    onRetry = { routineViewModel.loadList(force = true) }
+                                )
+                            }
                             Screen.Collaborate -> CollaboratorScreen(
                                 viewModel = collaboratorViewModel,
                                 isLoggedIn = isLoggedIn,
-                                onSignIn = { navigate(Screen.Auth) }
+                                onSignIn = { requestSignIn(AuthReason.Collaborate) }
                             )
                             Screen.Account -> AccountScreen(
                                 isLoggedIn = isLoggedIn,
@@ -419,6 +490,7 @@ fun MainScreen(
                                 points = cartUiState.points,
                                 onLoadPoints = cartViewModel::loadPoints,
                                 onNavigate = ::navigate,
+                                onSignIn = { requestSignIn(AuthReason.General) },
                                 onSignOut = ::signOut
                             )
                             Screen.Cart -> CartDrawerContent(
@@ -438,6 +510,72 @@ fun MainScreen(
         }
         // Drawn last so it floats above the screens and the cart drawer.
         TopToastHost(toast, Modifier.align(Alignment.TopCenter))
+
+        shareTarget?.let { target ->
+            ShareSheet(
+                title = target.title,
+                url = target.url,
+                onDismiss = { shareTarget = null },
+                onCopied = { toast.show(AppLanguage.text("تم نسخ الرابط", "Link copied"), TopToastType.Success) }
+            )
+        }
+
+        if (chatOpen) {
+            val settings = productUiState.settings
+            // The link that goes with the message: the product or routine being looked at, or the
+            // website page that matches the current tab.
+            val pageUrl = when {
+                activeProductId != null -> {
+                    val open = productUiState.selectedProduct?.takeIf { it.id == activeProductId }
+                    if (open != null) Site.productUrl(open.slug(isArabic)) else Site.url("")
+                }
+                activeRoutineSlug != null -> Site.routineUrl(activeRoutineSlug.orEmpty())
+                else -> when (currentScreen) {
+                    Screen.Products -> Site.url("catalog")
+                    Screen.Routines -> Site.url("routines")
+                    Screen.Cart -> Site.url("cart")
+                    else -> Site.url("")
+                }
+            }
+            ChatSheet(
+                whatsApp = settings.whatsApp,
+                facebook = settings.facebook,
+                pageUrl = pageUrl,
+                onDismiss = { chatOpen = false }
+            )
+        }
+
+        authReason?.let { reason ->
+            AuthSheet(
+                reason = reason,
+                uiState = authUiState,
+                onLogin = authViewModel::login,
+                onRegister = authViewModel::register,
+                onSwitchMode = authViewModel::switchMode,
+                onGoogleToken = authViewModel::loginWithGoogle,
+                onGoogleError = authViewModel::showError,
+                onDismiss = {
+                    authViewModel.clearError()
+                    authReason = null
+                }
+            )
+        }
       }
     }
+}
+
+/** What the share sheet shares: a name and the page's address on the website. */
+private data class ShareTarget(val title: String, val url: String)
+
+/** "Routine added", with what was already there or left out. */
+private fun routineAddedMessage(event: CartEvent.RoutineAdded): String {
+    val extra = buildList {
+        if (event.alreadyThere > 0) add(AppLanguage.text("${event.alreadyThere} كانت في السلة", "${event.alreadyThere} already in your cart"))
+        if (event.soldOut > 0) add(AppLanguage.text("${event.soldOut} غير متوفرة", "${event.soldOut} out of stock"))
+    }.joinToString(AppLanguage.text("، ", ", "))
+    val head = when {
+        event.added > 0 -> AppLanguage.text("تمت إضافة ${event.added} منتجات من الروتين إلى السلة", "${event.added} routine ${if (event.added == 1) "product" else "products"} added to your cart")
+        else -> AppLanguage.text("منتجات الروتين في سلتك بالفعل", "The routine's products are already in your cart")
+    }
+    return if (extra.isEmpty() || event.added == 0) head else "$head ($extra)"
 }

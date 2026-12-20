@@ -34,6 +34,7 @@ fun AccountScreen(
     name: String,
     email: String,
     onNavigate: (Screen) -> Unit,
+    onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     points: PointsInfo? = null,
@@ -77,7 +78,7 @@ fun AccountScreen(
                     Text(AppLanguage.text("سجّل الدخول لمتابعة طلباتك ومفضلتك.", "Sign in to keep your orders and favorites."),
                         color = TextSecondary)
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = { onNavigate(Screen.Auth) }, modifier = Modifier.testTag("account_sign_in")) {
+                    Button(onClick = onSignIn, modifier = Modifier.testTag("account_sign_in")) {
                         Text(AppLanguage.text("تسجيل الدخول", "Sign in"), fontWeight = FontWeight.Bold)
                     }
                 }
@@ -85,6 +86,7 @@ fun AccountScreen(
         }
         Row(AppLanguage.text("المفضلة", "Favorites"), rememberVectorPainter(Icons.Outlined.FavoriteBorder)) { onNavigate(Screen.Favorites) }
         Row(AppLanguage.text("اختبار البشرة", "Skin quiz"), rememberVectorPainter(Icons.Default.Face)) { onNavigate(Screen.Quiz) }
+        Row(AppLanguage.text("روتينات العناية", "Care routines"), rememberVectorPainter(Icons.Default.DateRange)) { onNavigate(Screen.Routines) }
         Row(AppLanguage.text("انضم لبرنامج التعاون", "Join as a collaborator"), rememberVectorPainter(Icons.Default.Star)) {
             onNavigate(Screen.Collaborate)
         }
