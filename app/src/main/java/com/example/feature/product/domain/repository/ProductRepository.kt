@@ -4,6 +4,7 @@ import com.example.feature.product.domain.model.AppSettings
 import com.example.feature.product.domain.model.FilterOptions
 import com.example.feature.product.domain.model.Brand
 import com.example.feature.product.domain.model.Category
+import com.example.feature.product.domain.model.HomeSection
 import com.example.feature.product.domain.model.Product
 import com.example.feature.product.domain.model.ProductPage
 import com.example.feature.product.domain.model.ProductQuery
@@ -14,6 +15,7 @@ interface ProductRepository {
     suspend fun getProducts(query: ProductQuery): Result<ProductPage>
 
     suspend fun getProductDetails(id: String): Result<Product>
+    suspend fun getHomeSections(): Result<List<HomeSection>>
     suspend fun getNewArrivals(): Result<List<Product>>
     suspend fun getBestSellers(): Result<List<Product>>
     suspend fun getHomeCategories(): Result<List<Category>>

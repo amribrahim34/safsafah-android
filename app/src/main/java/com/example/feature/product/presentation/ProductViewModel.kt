@@ -12,6 +12,7 @@ import com.example.core.session.SessionManager
 import com.example.feature.product.domain.model.Brand
 import com.example.feature.product.domain.model.Category
 import com.example.feature.product.domain.model.FilterOptions
+import com.example.feature.product.domain.model.HomeSection
 import com.example.feature.product.domain.model.Product
 import com.example.feature.product.domain.model.CatalogFilters
 import kotlinx.coroutines.joinAll
@@ -44,14 +45,11 @@ data class ProductUiState(
     val hasNextPage: Boolean = false,
     val isLoadingMore: Boolean = false,
 
-    // Home screen, in the website's order
-    val offers: List<Product> = emptyList(),
+    // Home screen. The curated rows (and their order) come from the backend.
+    val homeSections: List<HomeSection> = emptyList(),
     val newArrivals: List<Product> = emptyList(),
     val homeCategories: List<Category> = emptyList(),
-    val spotlight: List<Product> = emptyList(),
-    val sunCare: List<Product> = emptyList(),
     val homeBrands: List<Brand> = emptyList(),
-    val makeup: List<Product> = emptyList(),
     val bestSellers: List<Product> = emptyList(),
     val isHomeLoading: Boolean = true,
     val homeError: String? = null,
@@ -107,17 +105,11 @@ class ProductViewModel(
                     .onFailure { failure = it }
             }
 
-            fun products(query: ProductQuery, apply: ProductUiState.(List<Product>) -> ProductUiState) =
-                section({ getProductsUseCase(query).map { it.products } }, apply)
-
             listOf(
-                products(ProductQuery(limit = 4, onSale = true)) { copy(offers = it) },
+                section(productRepository::getHomeSections) { copy(homeSections = it) },
                 section(productRepository::getNewArrivals) { copy(newArrivals = it) },
                 section(productRepository::getHomeCategories) { copy(homeCategories = it) },
-                products(ProductQuery(limit = 4, brandIds = listOf(SPOTLIGHT_BRAND_ID))) { copy(spotlight = it) },
-                products(ProductQuery(limit = 4, categoryIds = listOf(SUNSCREEN_CATEGORY_ID))) { copy(sunCare = it) },
                 section(productRepository::getHomeBrands) { copy(homeBrands = it) },
-                products(ProductQuery(limit = 4, categoryIds = listOf(MAKEUP_CATEGORY_ID))) { copy(makeup = it) },
                 section(productRepository::getBestSellers) { copy(bestSellers = it) }
             ).joinAll()
 
@@ -279,11 +271,6 @@ class ProductViewModel(
 
     companion object {
         private const val PAGE_SIZE = 20
-
-        // The same ids the website's home page is built from.
-        const val SPOTLIGHT_BRAND_ID = 3
-        const val SUNSCREEN_CATEGORY_ID = 18
-        const val MAKEUP_CATEGORY_ID = 22
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

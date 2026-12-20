@@ -125,4 +125,23 @@ class ApiContractTest {
             requested
         )
     }
+
+    @Test
+    fun `home sections are read from the app namespace with their filters and products`() = runBlocking {
+        val json = """{"data":[
+            {"key":"sunscreen","kind":"category","id":19,"titleAr":"واقي الشمس","titleEn":"Sunscreen",
+             "categoryIds":[19,20],"brandIds":[],
+             "products":[{"id":4,"nameEn":"Gel","price":300,"finalPrice":300,"inStock":true}]},
+            {"key":"anua","kind":"brand","id":7,"titleAr":"أنوا","titleEn":"Anua",
+             "categoryIds":[],"brandIds":[7],"products":[]}]}"""
+
+        val sections = api(ProductApi::class.java, json).getHomeSections().data.map { it.toDomain() }
+
+        assertEquals("https://api.safsafah.com/api/app/home/sections", requested.last())
+        assertEquals(listOf("sunscreen", "anua"), sections.map { it.key })
+        assertEquals("Sunscreen", sections[0].title(isArabic = false))
+        assertEquals(setOf(19, 20), sections[0].filters.categoryIds)
+        assertEquals(setOf(7), sections[1].filters.brandIds)
+        assertEquals("4", sections[0].products.single().id)
+    }
 }

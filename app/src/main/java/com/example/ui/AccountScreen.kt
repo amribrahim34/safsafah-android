@@ -25,6 +25,7 @@ import com.example.core.Site
 import com.example.core.formatPrice
 import com.example.feature.cart.domain.model.PointsInfo
 import com.example.ui.components.LanguageSwitch
+import com.example.ui.components.TrustStrip
 import com.example.ui.theme.*
 
 @Composable
@@ -87,14 +88,26 @@ fun AccountScreen(
         Row(AppLanguage.text("انضم لبرنامج التعاون", "Join as a collaborator"), rememberVectorPainter(Icons.Default.Star)) {
             onNavigate(Screen.Collaborate)
         }
+
+        // What the website keeps in its menu and footer.
+        GroupLabel(AppLanguage.text("مساعدة ومعلومات", "Help & info"))
         Row(AppLanguage.text("سياسة الشحن", "Shipping policy"), painterResource(R.drawable.ic_truck)) {
             uriHandler.openUri(Site.url(Site.SHIPPING))
         }
         Row(AppLanguage.text("سياسة الإرجاع", "Refund policy"), painterResource(R.drawable.ic_return)) {
             uriHandler.openUri(Site.url(Site.REFUND))
         }
+        Row(AppLanguage.text("كيف نختار مورّدينا", "How we choose our suppliers"), painterResource(R.drawable.ic_check_circle)) {
+            uriHandler.openUri(Site.url(Site.SOURCING))
+        }
         Row(AppLanguage.text("سياسة الخصوصية", "Privacy policy"), rememberVectorPainter(Icons.Default.Lock)) {
             uriHandler.openUri(Site.url(Site.PRIVACY))
+        }
+        Row(AppLanguage.text("المدونة", "Blog"), rememberVectorPainter(Icons.Default.List)) {
+            uriHandler.openUri(Site.url(Site.BLOG))
+        }
+        Row(AppLanguage.text("من نحن", "About us"), rememberVectorPainter(Icons.Default.Info)) {
+            uriHandler.openUri(Site.url(Site.ABOUT))
         }
         Row(AppLanguage.text("تواصل معنا", "Contact us"), rememberVectorPainter(Icons.Default.Email)) {
             uriHandler.openUri(Site.url(Site.CONTACT))
@@ -110,7 +123,23 @@ fun AccountScreen(
         }
         HorizontalDivider(color = Divider)
         if (isLoggedIn) Row(AppLanguage.text("تسجيل الخروج", "Log out"), rememberVectorPainter(Icons.Default.ExitToApp), onSignOut)
+
+        // The reassurance cards that used to sit at the top of the home page.
+        GroupLabel(AppLanguage.text("لماذا صفصافة", "Why Safsafah"))
+        TrustStrip(Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(24.dp))
     }
+}
+
+@Composable
+private fun GroupLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.ExtraBold,
+        color = Ink,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)
+    )
 }
 
 @Composable

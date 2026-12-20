@@ -3,41 +3,82 @@ package com.example.ui.home
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.AppLanguage
-import com.example.core.Site
 import com.example.feature.product.domain.model.Brand
 import com.example.feature.product.domain.model.CatalogFilters
 import com.example.feature.product.domain.model.Category
 import com.example.feature.product.domain.model.Product
 import com.example.feature.product.presentation.ProductUiState
-import com.example.feature.product.presentation.ProductViewModel
 import com.example.ui.components.CardActions
-import com.example.ui.components.ProductPairs
-import com.example.ui.components.TrustStrip
+import com.example.ui.components.ProductCard
 import com.example.ui.theme.*
 
-/** The website's home page: the same banners, sections and order. */
+/** What the home page is made of, top to bottom: the website's order. */
+private sealed interface Block {
+    /** A curated row from the backend, found by its key. */
+    data class Section(val key: String) : Block
+    object NewArrivals : Block
+    object QuizBanner : Block
+    object Categories : Block
+    object ConcernsBanner : Block
+    object Brands : Block
+    object RoutineBanner : Block
+    object BestSellers : Block
+}
+
+private val Layout: List<Block> = listOf(
+    Block.Section("winterMoisturizers"),
+    Block.NewArrivals,
+    Block.QuizBanner,
+    Block.Categories,
+    Block.Section("sunscreen"),
+    Block.Section("anua"),
+    Block.ConcernsBanner,
+    Block.Section("facialCleansers"),
+    Block.Section("toners"),
+    Block.Section("serumsAmpoules"),
+    Block.Brands,
+    Block.Section("hairTreatments"),
+    Block.Section("advancedClinicals"),
+    Block.RoutineBanner,
+    Block.Section("eyeCare"),
+    Block.Section("acneCare"),
+    Block.Section("skincareSets"),
+    Block.Section("bodyMoisturizers"),
+    Block.BestSellers
+)
+
+/** The website's home page, laid out for a phone: every product section is a swipeable row. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     uiState: ProductUiState,
@@ -45,132 +86,113 @@ fun HomeScreen(
     onShowCatalog: (CatalogFilters) -> Unit,
     onOpenQuiz: () -> Unit,
     onRetry: () -> Unit,
-    onOpenCollaborate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val uriHandler = LocalUriHandler.current
     val favoriteIds = uiState.favorites.map { it.id }.toSet()
+    val isArabic = AppLanguage.isArabic
 
-    fun LazyListScope.products(
-        key: String,
-        titleAr: String,
-        titleEn: String,
-        items: List<Product>,
-        filters: CatalogFilters
-    ) {
-        if (items.isEmpty()) return
-        item(key, contentType = "sectionHeader") {
-            Box(Modifier.fillMaxWidth().background(SectionBg)) {
-                SectionHeader(AppLanguage.text(titleAr, titleEn), AppLanguage.text("المزيد", "View all")) {
-                    onShowCatalog(filters)
-                }
-            }
-        }
-        val rows = items.chunked(2)
-        itemsIndexed(rows, key = { index, _ -> "$key-$index" }, contentType = { _, _ -> "productRow" }) { index, row ->
-            Box(
-                Modifier.fillMaxWidth().background(SectionBg)
-                    .padding(bottom = if (index == rows.lastIndex) 24.dp else 12.dp)
-            ) {
-                ProductPairs(row, favoriteIds, actions)
-            }
+    // The spinner belongs to a pull; the first load has its own.
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.isHomeLoading) { if (!uiState.isHomeLoading) pulled = false }
+
+    fun LazyListScope.productRow(key: String, title: String, products: List<Product>, filters: CatalogFilters) {
+        if (products.isEmpty()) return
+        item(key, contentType = "productSection") {
+            ProductSection(title, products, favoriteIds, actions) { onShowCatalog(filters) }
         }
     }
 
-    LazyColumn(modifier.fillMaxSize().background(Color.White).testTag("home_screen")) {
-        item("hero") {
-            Banner(R.drawable.banner_hero, AppLanguage.text("بشرتك تستاهل الأفضل، تسوقي الآن", "Your skin deserves the best, shop now")) {
-                onShowCatalog(CatalogFilters())
-            }
-        }
-        item("trust") {
-            Column(Modifier.padding(16.dp)) {
-                TrustStrip()
-                TextButton(onClick = { uriHandler.openUri(Site.url(Site.SOURCING)) }) {
-                    Text(AppLanguage.text("كيف نختار مورّدينا", "How we choose our suppliers"), fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-        if (uiState.homeError != null) {
-            item("error") {
-                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(uiState.homeError, color = TextSecondary, textAlign = TextAlign.Center)
-                    Button(onClick = onRetry) { Text(AppLanguage.text("إعادة المحاولة", "Retry")) }
-                }
-            }
-        } else if (uiState.isHomeLoading && uiState.offers.isEmpty()) {
-            item("loading") {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            }
-        }
+    val sections = uiState.homeSections.associateBy { it.key }
+    val placed = Layout.filterIsInstance<Block.Section>().map { it.key }.toSet()
+    // A section the backend adds later still shows up, just before the bestsellers.
+    val extras = uiState.homeSections.filter { it.key !in placed }
 
-        products("offers", "عروض وتخفيضات", "On Sale", uiState.offers, CatalogFilters(onSale = true))
-        item("banner_quiz") {
-            Banner(
-                R.drawable.banner_quiz,
-                AppLanguage.text("اعرفي المنتجات المناسبة لبشرتك، ابدئي الاختبار", "Find the right products for your skin, take the quiz"),
-                Modifier.testTag("home_quiz_banner"),
-                onOpenQuiz
-            )
-        }
-        products("new", "وصل حديثًا", "New arrivals", uiState.newArrivals, CatalogFilters())
+    fun LazyListScope.section(key: String) {
+        val section = sections[key] ?: return
+        productRow(key, section.title(isArabic), section.products, section.filters)
+    }
 
-        if (uiState.homeCategories.isNotEmpty()) {
-            item("categories", contentType = "sectionHeader") {
-                SectionHeader(AppLanguage.text("تسوق حسب الفئة", "Shop by category"), AppLanguage.text("الكل", "View all")) {
-                    onShowCatalog(CatalogFilters())
+    PullToRefreshBox(
+        isRefreshing = pulled && uiState.isHomeLoading,
+        onRefresh = {
+            pulled = true
+            onRetry()
+        },
+        modifier = modifier.fillMaxSize()
+    ) {
+        LazyColumn(Modifier.fillMaxSize().background(Color.White).testTag("home_screen")) {
+            if (uiState.homeError != null) {
+                item("error") {
+                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(uiState.homeError, color = TextSecondary, textAlign = TextAlign.Center)
+                        Button(onClick = onRetry) { Text(AppLanguage.text("إعادة المحاولة", "Retry")) }
+                    }
+                }
+            } else if (uiState.isHomeLoading && !pulled && uiState.homeSections.isEmpty() && uiState.newArrivals.isEmpty()) {
+                item("loading") {
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
                 }
             }
-            val rows = uiState.homeCategories.chunked(3)
-            itemsIndexed(rows, key = { index, _ -> "categories-$index" }, contentType = { _, _ -> "categoryRow" }) { index, row ->
-                Box(Modifier.padding(bottom = if (index == rows.lastIndex) 16.dp else 10.dp)) {
-                    CategoryRow(row) { onShowCatalog(CatalogFilters(categoryIds = setOf(it.id))) }
-                }
-            }
-        }
-        products(
-            "somebymi", "تسوق Some By Mi", "Shop Some By Mi", uiState.spotlight,
-            CatalogFilters(brandIds = setOf(ProductViewModel.SPOTLIGHT_BRAND_ID))
-        )
-        item("banner_concerns") {
-            Banner(
-                R.drawable.banner_concerns,
-                AppLanguage.text("بشرتكِ فيها مشكلة؟ اكتشفي حل مشكلتكِ", "Have a skin concern? Find your solution")
-            ) { onShowCatalog(CatalogFilters()) }
-        }
-        products(
-            "sun", "منتجات الحماية من الشمس", "SPF Products", uiState.sunCare,
-            CatalogFilters(categoryIds = setOf(ProductViewModel.SUNSCREEN_CATEGORY_ID))
-        )
 
-        if (uiState.homeBrands.isNotEmpty()) {
-            item("brands", contentType = "sectionHeader") {
-                SectionHeader(AppLanguage.text("تسوق حسب العلامة التجارية", "Shop by brand"), AppLanguage.text("الكل", "View all")) {
-                    onShowCatalog(CatalogFilters())
+            Layout.forEach { block ->
+                when (block) {
+                    is Block.Section -> section(block.key)
+                    Block.NewArrivals -> productRow(
+                        "new", AppLanguage.text("وصل حديثًا", "New arrivals"), uiState.newArrivals, CatalogFilters()
+                    )
+                    Block.QuizBanner -> item("banner_quiz") {
+                        Banner(
+                            R.drawable.banner_quiz,
+                            AppLanguage.text("اعرفي المنتجات المناسبة لبشرتك، ابدئي الاختبار", "Find the right products for your skin, take the quiz"),
+                            Modifier.testTag("home_quiz_banner"),
+                            onOpenQuiz
+                        )
+                    }
+                    Block.Categories -> if (uiState.homeCategories.isNotEmpty()) {
+                        item("categories", contentType = "categories") {
+                            Column(Modifier.padding(bottom = 8.dp)) {
+                                SectionHeader(AppLanguage.text("تسوق حسب الفئة", "Shop by category"), AppLanguage.text("الكل", "View all")) {
+                                    onShowCatalog(CatalogFilters())
+                                }
+                                CategoryCarousel(uiState.homeCategories) {
+                                    onShowCatalog(CatalogFilters(categoryIds = setOf(it.id)))
+                                }
+                            }
+                        }
+                    }
+                    Block.ConcernsBanner -> item("banner_concerns") {
+                        Banner(
+                            R.drawable.banner_concerns,
+                            AppLanguage.text("بشرتكِ فيها مشكلة؟ اكتشفي حل مشكلتكِ", "Have a skin concern? Find your solution")
+                        ) { onShowCatalog(CatalogFilters()) }
+                    }
+                    Block.Brands -> if (uiState.homeBrands.isNotEmpty()) {
+                        item("brands", contentType = "brands") {
+                            Column(Modifier.padding(bottom = 8.dp)) {
+                                SectionHeader(AppLanguage.text("تسوق حسب العلامة التجارية", "Shop by brand"), AppLanguage.text("الكل", "View all")) {
+                                    onShowCatalog(CatalogFilters())
+                                }
+                                BrandCarousel(uiState.homeBrands) { onShowCatalog(CatalogFilters(brandIds = setOf(it.id))) }
+                            }
+                        }
+                    }
+                    Block.RoutineBanner -> item("banner_routine") {
+                        Banner(
+                            R.drawable.banner_routine,
+                            AppLanguage.text("روتينك الكامل في ٣ خطوات، شوفي الروتينات", "Your complete routine in 3 steps")
+                        ) { onShowCatalog(CatalogFilters()) }
+                    }
+                    Block.BestSellers -> {
+                        extras.forEach { productRow(it.key, it.title(isArabic), it.products, it.filters) }
+                        productRow("best", AppLanguage.text("الأكثر مبيعًا", "Bestsellers"), uiState.bestSellers, CatalogFilters())
+                    }
                 }
             }
-            val rows = uiState.homeBrands.chunked(2)
-            itemsIndexed(rows, key = { index, _ -> "brands-$index" }, contentType = { _, _ -> "brandRow" }) { index, row ->
-                Box(Modifier.padding(bottom = if (index == rows.lastIndex) 16.dp else 12.dp)) {
-                    BrandRow(row) { onShowCatalog(CatalogFilters(brandIds = setOf(it.id))) }
-                }
-            }
+            // Room for the bottom bar and the gift button.
+            item("end") { Spacer(Modifier.height(24.dp)) }
         }
-        item("banner_routine") {
-            Banner(
-                R.drawable.banner_routine,
-                AppLanguage.text("روتينك الكامل في ٣ خطوات، شوفي الروتينات", "Your complete routine in 3 steps")
-            ) { onShowCatalog(CatalogFilters()) }
-        }
-        products(
-            "makeup", "ميك اب", "Makeup", uiState.makeup,
-            CatalogFilters(categoryIds = setOf(ProductViewModel.MAKEUP_CATEGORY_ID))
-        )
-        products("best", "الأكثر مبيعًا", "Bestsellers", uiState.bestSellers, CatalogFilters())
-
-        item("footer") { Footer(uriHandler::openUri, onOpenCollaborate) }
     }
 }
 
@@ -184,6 +206,8 @@ private fun Banner(@DrawableRes image: Int, description: String, modifier: Modif
         // The art is 1080x1935; fixing the ratio stops the page jumping while it decodes.
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .clip(RoundedCornerShape(20.dp))
             .aspectRatio(1080f / 1935f)
             .clickable(onClick = onClick)
     )
@@ -206,99 +230,129 @@ private fun SectionHeader(title: String, action: String, onAction: () -> Unit) {
     }
 }
 
+/** A titled row of product cards that swipes sideways, ending in a "View all" card. */
 @Composable
-private fun CategoryRow(row: List<Category>, onSelect: (Category) -> Unit) {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { category ->
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(112.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(PrimaryLight)
-                            .clickable { onSelect(category) }
-                    ) {
-                        AsyncImage(category.imageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        // The art has an English caption baked in; a solid band keeps the name readable.
-                        Box(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(44.dp)
-                                .background(PrimaryDark).padding(horizontal = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                category.name(AppLanguage.isArabic),
-                                style = MaterialTheme.typography.labelMedium.copy(lineHeight = 16.sp),
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2
-                            )
+private fun ProductSection(
+    title: String,
+    products: List<Product>,
+    favoriteIds: Set<String>,
+    actions: CardActions,
+    onViewAll: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().background(SectionBg).padding(bottom = 16.dp)) {
+        SectionHeader(title, AppLanguage.text("المزيد", "View all"), onViewAll)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(products, key = { it.id }) { product ->
+                ProductCard(product, product.id in favoriteIds, actions, Modifier.width(168.dp))
+            }
+            item("view_all") {
+                Column(
+                    Modifier
+                        .width(96.dp)
+                        .height(260.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClick = onViewAll),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(shape = CircleShape, color = PrimaryLight, modifier = Modifier.size(44.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Primary)
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        AppLanguage.text("عرض الكل", "View all"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Primary
+                    )
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+    }
 }
 
+/** Round pictures with the name underneath, as on the website. */
 @Composable
-private fun BrandRow(row: List<Brand>, onSelect: (Brand) -> Unit) {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { brand ->
-                    Surface(
-                        onClick = { onSelect(brand) },
-                        modifier = Modifier.weight(1f).height(80.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Divider)
-                    ) {
-                        Box(Modifier.padding(12.dp), contentAlignment = Alignment.Center) {
-                            if (brand.logoUrl.isBlank()) {
-                                Text(brand.name(AppLanguage.isArabic), fontWeight = FontWeight.SemiBold)
-                            } else {
-                                AsyncImage(
-                                    brand.logoUrl,
-                                    brand.name(AppLanguage.isArabic),
-                                    Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-                        }
-                    }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-}
-
-@Composable
-private fun Footer(openUri: (String) -> Unit, onOpenCollaborate: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().background(Ink).padding(top = 24.dp, bottom = 88.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+private fun CategoryCarousel(categories: List<Category>, onSelect: (Category) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            AppLanguage.text(
-                "نختار عناية قائمة على العلم لبيئة مصر مع توصيل سريع ونصيحة صادقة.",
-                "Science-backed care picked for Egypt, with fast delivery and honest advice."
-            ),
-            color = Color.White,
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 32.dp)
-        )
-        listOf(
-            AppLanguage.text("سياسة الشحن", "Shipping policy") to Site.SHIPPING,
-            AppLanguage.text("سياسة الإرجاع", "Refund policy") to Site.REFUND,
-            AppLanguage.text("سياسة الخصوصية", "Privacy policy") to Site.PRIVACY
-        ).forEach { (label, page) ->
-            TextButton(onClick = { openUri(Site.url(page)) }) { Text(label, color = Color.White.copy(alpha = 0.85f)) }
+        items(categories, key = { it.id }) { category ->
+            Column(
+                Modifier.width(80.dp).clip(RoundedCornerShape(12.dp)).clickable { onSelect(category) },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    Modifier.size(76.dp).clip(CircleShape).background(SectionBg).border(1.dp, Divider, CircleShape)
+                ) {
+                    if (category.imageUrl.isNotBlank()) {
+                        // The art has an English caption baked in; zooming in pushes most of it out of the circle.
+                        AsyncImage(
+                            category.imageUrl,
+                            null,
+                            Modifier.fillMaxSize().graphicsLayer {
+                                // Zoom around the icon, which sits above the middle, so the caption below leaves the circle.
+                                transformOrigin = TransformOrigin(0.5f, 0.42f)
+                                scaleX = 1.65f
+                                scaleY = 1.65f
+                            },
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    category.name(AppLanguage.isArabic),
+                    style = MaterialTheme.typography.labelMedium.copy(lineHeight = 16.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = Ink,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
-        TextButton(onClick = onOpenCollaborate, modifier = Modifier.testTag("footer_collaborate")) {
-            Text(AppLanguage.text("برنامج التعاون", "Collaborate with us"), color = Color.White.copy(alpha = 0.85f))
+    }
+}
+
+@Composable
+private fun BrandCarousel(brands: List<Brand>, onSelect: (Brand) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(brands, key = { it.id }) { brand ->
+            Surface(
+                onClick = { onSelect(brand) },
+                modifier = Modifier.width(120.dp).height(72.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Divider)
+            ) {
+                Box(Modifier.padding(12.dp), contentAlignment = Alignment.Center) {
+                    if (brand.logoUrl.isBlank()) {
+                        Text(
+                            brand.name(AppLanguage.isArabic),
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
+                    } else {
+                        AsyncImage(
+                            brand.logoUrl,
+                            brand.name(AppLanguage.isArabic),
+                            Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+            }
         }
-        Text(
-            "© 2026 SAFSAFAH",
-            color = Color.White.copy(alpha = 0.6f),
-            style = MaterialTheme.typography.labelSmall
-        )
     }
 }

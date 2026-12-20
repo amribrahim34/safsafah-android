@@ -6,6 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
@@ -108,9 +109,12 @@ fun MainScreen(
     val onChangeQty: (Product, Int) -> Unit =
         remember(cartViewModel) { { p: Product, qty: Int -> cartViewModel.setQty(p.id, qty) } }
 
-    // Where signing in returns to, and whether the drawer shows the menu or the cart.
+    // Where signing in returns to.
     var afterAuth by remember { mutableStateOf<Screen>(Screen.Home) }
-    var drawerShowsCart by remember { mutableStateOf(false) }
+
+    // The header slides away while scrolling; each new screen starts with it showing.
+    val topBarScroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    LaunchedEffect(currentScreen, activeProductId) { topBarScroll.state.heightOffset = 0f }
 
     // When authentication succeeds, leave the auth screen and return to Home.
     LaunchedEffect(authUiState.justAuthenticated) {
@@ -175,8 +179,7 @@ fun MainScreen(
         currentScreen = Screen.Home
     }
 
-    fun openDrawer(cart: Boolean) {
-        drawerShowsCart = cart
+    fun openCartDrawer() {
         coroutineScope.launch { drawerState.open() }
     }
 
@@ -239,34 +242,18 @@ fun MainScreen(
             gesturesEnabled = drawerState.isOpen,
             drawerContent = {
                 ModalDrawerSheet {
-                    if (drawerShowsCart) {
-                        CartDrawerContent(
-                            uiState = cartUiState,
-                            isArabic = isArabic,
-                            onCloseCart = { coroutineScope.launch { drawerState.close() } },
-                            onIncrementQty = { id, qty -> cartViewModel.incrementQty(id, qty) },
-                            onDecrementQty = { id, qty -> cartViewModel.decrementQty(id, qty) },
-                            onRemoveItem = { id -> cartViewModel.removeFromCart(id) },
-                            onCheckout = {
-                                startCheckout()
-                                coroutineScope.launch { drawerState.close() }
-                            }
-                        )
-                    } else {
-                        MenuContent(
-                            current = currentScreen,
-                            isLoggedIn = isLoggedIn,
-                            onNavigate = {
-                                if (it == Screen.Products) openCatalog() else navigate(it)
-                                coroutineScope.launch { drawerState.close() }
-                            },
-                            onSignOut = {
-                                signOut()
-                                coroutineScope.launch { drawerState.close() }
-                            },
-                            onClose = { coroutineScope.launch { drawerState.close() } }
-                        )
-                    }
+                    CartDrawerContent(
+                        uiState = cartUiState,
+                        isArabic = isArabic,
+                        onCloseCart = { coroutineScope.launch { drawerState.close() } },
+                        onIncrementQty = { id, qty -> cartViewModel.incrementQty(id, qty) },
+                        onDecrementQty = { id, qty -> cartViewModel.decrementQty(id, qty) },
+                        onRemoveItem = { id -> cartViewModel.removeFromCart(id) },
+                        onCheckout = {
+                            startCheckout()
+                            coroutineScope.launch { drawerState.close() }
+                        }
+                    )
                 }
             }
         ) {
@@ -274,15 +261,15 @@ fun MainScreen(
                 topBar = {
                     if (showChrome) {
                         SafsafahTopBar(
-                            cartCount = cartCount,
-                            onMenu = { openDrawer(cart = false) },
-                            onHome = { currentScreen = Screen.Home },
+                            onHome = { navigate(Screen.Home) },
                             onSearch = {
                                 activeProductId = null
                                 focusSearch = true
                                 currentScreen = Screen.Products
                             },
-                            onCart = { openDrawer(cart = true) }
+                            onFavorites = { navigate(Screen.Favorites) },
+                            favoriteCount = favoriteIds.size,
+                            scrollBehavior = topBarScroll
                         )
                     }
                 },
@@ -304,7 +291,7 @@ fun MainScreen(
                         }
                     }
                 },
-                modifier = modifier
+                modifier = modifier.nestedScroll(topBarScroll.nestedScrollConnection)
             ) { paddingValues ->
                 Box(
                     modifier = Modifier
@@ -315,7 +302,7 @@ fun MainScreen(
                     val productId = activeProductId
                     if (productId != null) {
                         val listed = with(productUiState) {
-                            sequenceOf(products, newArrivals, bestSellers, offers, spotlight, sunCare, makeup, favorites)
+                            (sequenceOf(products, newArrivals, bestSellers, favorites) + homeSections.asSequence().map { it.products })
                                 .flatMap { it.asSequence() }
                                 .firstOrNull { it.id == productId && it.descriptionAr.isNotEmpty() }
                         }
@@ -348,7 +335,7 @@ fun MainScreen(
                                 cartQty = cartSnapshot.qty(product.id),
                                 isAddingToCart = cartSnapshot.isAdding(product.id),
                                 onChangeQty = { qty -> onChangeQty(product, qty) },
-                                onViewCart = { openDrawer(cart = true) }
+                                onViewCart = { openCartDrawer() }
                             )
                         }
                     } else {
@@ -397,8 +384,7 @@ fun MainScreen(
                                 actions = actions,
                                 onShowCatalog = ::openCatalog,
                                 onOpenQuiz = { navigate(Screen.Quiz) },
-                                onRetry = productViewModel::refresh,
-                                onOpenCollaborate = { navigate(Screen.Collaborate) }
+                                onRetry = productViewModel::refresh
                             )
                             Screen.Products -> CatalogScreen(
                                 uiState = productUiState,

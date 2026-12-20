@@ -31,17 +31,20 @@ interface ProductApi {
     @GET("products/{id}")
     suspend fun getProductDetails(@Path("id") id: String): DataEnvelope<ProductDto>
 
-    // The website's own home page endpoints (outside /app), so both show the same things.
-    @GET("../home/new-arrival-products")
+    // Home page: the curated sections, then the rows the website shows around them.
+    @GET("home/sections")
+    suspend fun getHomeSections(): DataEnvelope<List<HomeSectionDto>>
+
+    @GET("home/new-arrival-products")
     suspend fun getNewArrivals(): DataEnvelope<List<ProductDto>>
 
-    @GET("../home/best-seller-products")
+    @GET("home/best-seller-products")
     suspend fun getBestSellers(): DataEnvelope<List<ProductDto>>
 
-    @GET("../home/categories")
+    @GET("home/categories")
     suspend fun getHomeCategories(): DataEnvelope<List<CategoryDto>>
 
-    @GET("../home/brands")
+    @GET("home/brands")
     suspend fun getHomeBrands(): DataEnvelope<List<BrandDto>>
 
     @GET("settings")

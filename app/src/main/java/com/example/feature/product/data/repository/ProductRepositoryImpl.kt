@@ -10,6 +10,7 @@ import com.example.feature.product.domain.model.FilterOption
 import com.example.feature.product.domain.model.FilterOptions
 import com.example.feature.product.domain.model.Brand
 import com.example.feature.product.domain.model.Category
+import com.example.feature.product.domain.model.HomeSection
 import com.example.feature.product.domain.model.Product
 import com.example.feature.product.domain.model.ProductPage
 import com.example.feature.product.domain.model.ProductQuery
@@ -54,6 +55,12 @@ class ProductRepositoryImpl(
     override suspend fun getProductDetails(id: String): Result<Product> = runCatching {
         val dto = productApi.getProductDetails(id).data
         withContext(Dispatchers.Default) { dto.toDomain() }
+    }
+
+    override suspend fun getHomeSections(): Result<List<HomeSection>> = runCatching {
+        val dtos = productApi.getHomeSections().data
+        // Mapping strips HTML from every description: keep it off the main thread.
+        withContext(Dispatchers.Default) { dtos.map { it.toDomain() } }
     }
 
     override suspend fun getNewArrivals(): Result<List<Product>> = runCatching {

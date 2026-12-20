@@ -2,78 +2,95 @@ package com.example.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.AppLanguage
-import com.example.core.Site
-import com.example.ui.components.LanguageSwitch
 import com.example.ui.theme.*
 
-/** The website's mobile header: announcement bar, then menu, centred logo and cart. */
+/**
+ * The app's header: logo, a search field that opens the catalog's search, and the favorites.
+ * Everything the website keeps in its menu lives on the Account tab, so there is no hamburger.
+ * It slides away as the page scrolls up and returns on the way back down.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SafsafahTopBar(cartCount: Int, onMenu: () -> Unit, onHome: () -> Unit, onSearch: () -> Unit, onCart: () -> Unit) {
-    Surface(color = Color.White, shadowElevation = 2.dp) {
-        Column(Modifier.statusBarsPadding()) {
-            Box(Modifier.fillMaxWidth().background(Primary).padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                // Scrolls only when the text is wider than the screen.
+fun SafsafahTopBar(
+    onHome: () -> Unit,
+    onSearch: () -> Unit,
+    onFavorites: () -> Unit,
+    favoriteCount: Int,
+    scrollBehavior: TopAppBarScrollBehavior
+) {
+    TopAppBar(
+        navigationIcon = {
+            Image(
+                painterResource(R.drawable.logo_brand),
+                contentDescription = "SAFSAFAH",
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .width(88.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onHome)
+            )
+        },
+        title = {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(SectionBg)
+                    .border(1.dp, Divider, RoundedCornerShape(20.dp))
+                    .clickable(onClick = onSearch)
+                    .padding(horizontal = 12.dp)
+                    .testTag("header_search_btn"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Search, null, tint = Primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    AppLanguage.text("خصم 10% على أول طلب — استخدم الكود GLOW10", "10% off your first order — use code: GLOW10"),
-                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1
+                    AppLanguage.text("ابحث عن منتج أو ماركة", "Search products or brands"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            // As on the site, the menu stays physically left and the cart right in both languages.
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp)) {
-                    IconButton(onClick = onMenu, modifier = Modifier.align(Alignment.CenterStart).testTag("menu_btn")) {
-                        Icon(Icons.Default.Menu, AppLanguage.text("القائمة", "Menu"))
-                    }
-                    IconButton(onClick = onHome, modifier = Modifier.align(Alignment.Center).width(120.dp)) {
-                        Image(
-                            painterResource(R.drawable.logo_brand),
-                            contentDescription = "SAFSAFAH",
-                            modifier = Modifier.width(120.dp)
-                        )
-                    }
-                    Row(Modifier.align(Alignment.CenterEnd)) {
-                        IconButton(onClick = onSearch, modifier = Modifier.testTag("header_search_btn")) {
-                            Icon(Icons.Default.Search, AppLanguage.text("بحث", "Search"))
-                        }
-                        IconButton(onClick = onCart, modifier = Modifier.testTag("cart_badge_container")) {
-                            BadgedBox(badge = {
-                                if (cartCount > 0) Badge(containerColor = Primary) { Text("$cartCount") }
-                            }) {
-                                Icon(Icons.Default.ShoppingCart, AppLanguage.text("السلة", "Cart"))
-                            }
-                        }
-                    }
+        },
+        actions = {
+            IconButton(onClick = onFavorites, modifier = Modifier.testTag("favorites_btn")) {
+                BadgedBox(badge = { if (favoriteCount > 0) Badge(containerColor = HeartColor) { Text("$favoriteCount") } }) {
+                    Icon(Icons.Outlined.FavoriteBorder, AppLanguage.text("المفضلة", "Favorites"))
                 }
             }
-        }
-    }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.White,
+            scrolledContainerColor = Color.White,
+            actionIconContentColor = Ink
+        ),
+        scrollBehavior = scrollBehavior
+    )
 }
 
 @Composable
@@ -104,62 +121,5 @@ fun SafsafahBottomBar(current: Screen, cartCount: Int, onSelect: (Screen) -> Uni
             }
         }
         tab(Screen.Account, AppLanguage.text("حسابي", "Account"), "nav_profile_tab") { Icon(Icons.Default.Person, null) }
-    }
-}
-
-@Composable
-private fun MenuRow(label: String, icon: ImageVector, tag: String, selected: Boolean = false, onClick: () -> Unit) {
-    NavigationDrawerItem(
-        label = { Text(label, fontWeight = FontWeight.SemiBold) },
-        icon = { Icon(icon, null) },
-        selected = selected,
-        onClick = onClick,
-        modifier = Modifier.padding(horizontal = 12.dp).testTag(tag),
-        colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = PrimaryLight,
-            selectedIconColor = Primary,
-            selectedTextColor = Primary
-        )
-    )
-}
-
-/** The website's mobile menu. Pages the app doesn't have yet open on the website. */
-@Composable
-fun MenuContent(
-    current: Screen,
-    isLoggedIn: Boolean,
-    onNavigate: (Screen) -> Unit,
-    onSignOut: () -> Unit,
-    onClose: () -> Unit
-) {
-    val uriHandler = LocalUriHandler.current
-    fun open(page: String) {
-        onClose()
-        uriHandler.openUri(Site.url(page))
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("menu_drawer")) {
-        Row(Modifier.padding(start = 24.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.logo_brand), "SAFSAFAH", Modifier.width(140.dp))
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onClose) { Icon(Icons.Default.Close, AppLanguage.text("إغلاق", "Close")) }
-        }
-        HorizontalDivider(color = Divider)
-        Spacer(Modifier.height(8.dp))
-        MenuRow(AppLanguage.text("الرئيسية", "Home"), Icons.Default.Home, "menu_home", current == Screen.Home) { onNavigate(Screen.Home) }
-        MenuRow(AppLanguage.text("المتجر", "Shop"), ImageVector.vectorResource(R.drawable.ic_grid), "menu_shop", current == Screen.Products) { onNavigate(Screen.Products) }
-        MenuRow(AppLanguage.text("اختبار البشرة", "Skin Quiz"), Icons.Default.Face, "menu_quiz", current == Screen.Quiz) { onNavigate(Screen.Quiz) }
-        MenuRow(AppLanguage.text("المفضلة", "Favorites"), Icons.Outlined.FavoriteBorder, "favorites_btn", current == Screen.Favorites) { onNavigate(Screen.Favorites) }
-        MenuRow(AppLanguage.text("برنامج التعاون", "Collaborate with us"), Icons.Default.Star, "menu_collaborate", current == Screen.Collaborate) { onNavigate(Screen.Collaborate) }
-        MenuRow(AppLanguage.text("المدونة", "Blog"), Icons.Default.List, "menu_blog") { open(Site.BLOG) }
-        MenuRow(AppLanguage.text("من نحن", "About"), Icons.Default.Info, "menu_about") { open(Site.ABOUT) }
-        MenuRow(AppLanguage.text("تواصل معنا", "Contact"), Icons.Default.Email, "menu_contact") { open(Site.CONTACT) }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Divider)
-        if (isLoggedIn) {
-            MenuRow(AppLanguage.text("حسابي", "My account"), Icons.Default.Person, "menu_account", current == Screen.Account) { onNavigate(Screen.Account) }
-            MenuRow(AppLanguage.text("تسجيل الخروج", "Log out"), Icons.Default.ExitToApp, "menu_logout") { onSignOut() }
-        } else {
-            MenuRow(AppLanguage.text("تسجيل الدخول", "Sign in"), Icons.Default.Person, "login_mode_btn") { onNavigate(Screen.Auth) }
-        }
-        LanguageSwitch(Modifier.fillMaxWidth().padding(16.dp))
     }
 }
