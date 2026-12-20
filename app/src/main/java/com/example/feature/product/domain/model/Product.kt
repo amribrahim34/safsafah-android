@@ -37,7 +37,10 @@ data class Product(
     val hairConcernAr: String = "",
     val hairConcernEn: String = "",
     /** All gallery items (images and videos) in display order; may be empty on old responses. */
-    val media: List<ProductMedia> = emptyList()
+    val media: List<ProductMedia> = emptyList(),
+    /** The website's address for the product page, per language; empty on older API responses. */
+    val slugAr: String = "",
+    val slugEn: String = ""
 ) {
     /** The gallery to show: [media], or the main image when the API sent none. */
     fun gallery(): List<ProductMedia> =
@@ -50,6 +53,9 @@ data class Product(
     fun skinConcern(isArabic: Boolean): String = if (isArabic) skinConcernAr else skinConcernEn
     fun hairType(isArabic: Boolean): String = if (isArabic) hairTypeAr else hairTypeEn
     fun hairConcern(isArabic: Boolean): String = if (isArabic) hairConcernAr else hairConcernEn
+    /** The slug in the shopper's language, or the other one, or the id when the API sent none. */
+    fun slug(isArabic: Boolean): String =
+        (if (isArabic) slugAr.ifBlank { slugEn } else slugEn.ifBlank { slugAr }).ifBlank { id }
     fun description(isArabic: Boolean): String = if (isArabic) descriptionAr else descriptionEn
 
     /** True when the effective price is below the original (a discount is active). */

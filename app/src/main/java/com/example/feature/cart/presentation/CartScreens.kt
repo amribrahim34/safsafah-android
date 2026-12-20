@@ -495,7 +495,7 @@ fun CheckoutScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = if (isArabic) "سيصلك طلبك خلال ٣-٧ أيام عمل في جميع محافظات مصر." else "Your order will arrive within 3-7 working days across Egypt.",
+                        text = if (isArabic) "سيصلك طلبك خلال 3-7 أيام عمل في جميع محافظات مصر." else "Your order will arrive within 3-7 working days across Egypt.",
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
                         color = TextSecondary

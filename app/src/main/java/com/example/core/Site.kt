@@ -14,4 +14,10 @@ object Site {
     const val COLLABORATOR_DASHBOARD = "collaborator"
 
     fun url(page: String): String = "${BuildConfig.SITE_URL}/${AppLanguage.code}/$page"
+
+    /** The address of a product's page on the website, in the app's language. */
+    fun productUrl(slug: String): String = url("product/$slug")
+
+    /** The address of a routine's page on the website, in the app's language. */
+    fun routineUrl(slug: String): String = url("routine/$slug")
 }

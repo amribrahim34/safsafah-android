@@ -65,7 +65,8 @@ fun ProductDetailsScreen(
     cartQty: Int = 0,
     isAddingToCart: Boolean = false,
     onChangeQty: (Int) -> Unit = {},
-    onViewCart: () -> Unit = {}
+    onViewCart: () -> Unit = {},
+    onShare: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -77,6 +78,12 @@ fun ProductDetailsScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onShare, modifier = Modifier.testTag("product_share_btn")) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = if (isArabic) "مشاركة" else "Share"
+                        )
+                    }
                     IconButton(onClick = onToggleFavorite) {
                         Icon(
                             imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,

@@ -9,6 +9,7 @@ import com.example.SafsafahApplication
 import com.example.core.Analytics
 import com.example.core.network.toUserMessage
 import com.example.core.session.SessionManager
+import com.example.feature.product.domain.model.AppSettings
 import com.example.feature.product.domain.model.Brand
 import com.example.feature.product.domain.model.Category
 import com.example.feature.product.domain.model.FilterOptions
@@ -54,6 +55,9 @@ data class ProductUiState(
     val isHomeLoading: Boolean = true,
     val homeError: String? = null,
 
+    /** The store's contact details: the chat button talks to its WhatsApp and Facebook page. */
+    val settings: AppSettings = AppSettings(),
+
     val favorites: List<Product> = emptyList(),
     val selectedProduct: Product? = null,
     val detailError: String? = null
@@ -79,9 +83,18 @@ class ProductViewModel(
 
     /** (Re)loads everything, also used by the retry buttons. */
     fun refresh() {
+        loadSettings()
         loadFilterOptions()
         loadHome()
         loadProducts()
+    }
+
+    private fun loadSettings() {
+        viewModelScope.launch {
+            productRepository.getSettings().onSuccess { settings ->
+                _uiState.update { it.copy(settings = settings) }
+            }
+        }
     }
 
     private fun loadFilterOptions() {

@@ -14,6 +14,8 @@ data class ProductDto(
     val id: Int,
     val nameAr: String? = null,
     val nameEn: String? = null,
+    val slugAr: String? = null,
+    val slugEn: String? = null,
     val descriptionAr: String? = null,
     val descriptionEn: String? = null,
     val categories: List<CategoryDto> = emptyList(),
@@ -99,7 +101,9 @@ data class ProductDto(
             inStock = inStock,
             isRecommended = isRecommended,
             isInWishlist = isInWishlist,
-            media = toMedia()
+            media = toMedia(),
+            slugAr = slugAr.orEmpty(),
+            slugEn = slugEn.orEmpty()
         )
     }
 }

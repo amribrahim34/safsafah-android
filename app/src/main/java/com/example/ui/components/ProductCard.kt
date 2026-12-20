@@ -63,11 +63,12 @@ fun ProductCard(product: Product, isFavorite: Boolean, actions: CardActions, mod
         shadowElevation = 2.dp
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(152.dp).background(Color.White)) {
+            // A square picture across the whole card: the product is what shoppers look at first.
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).background(Color.White)) {
                 AsyncImage(
                     model = product.imageUrl,
                     contentDescription = product.name(isArabic),
-                    modifier = Modifier.fillMaxSize().padding(8.dp),
+                    modifier = Modifier.fillMaxSize().padding(2.dp),
                     contentScale = ContentScale.Fit
                 )
                 IconButton(
@@ -91,44 +92,56 @@ fun ProductCard(product: Product, isFavorite: Boolean, actions: CardActions, mod
                     }
                 }
                 ProductBadge(product, Modifier.align(Alignment.TopEnd).padding(8.dp))
+                if (product.rating > 0) {
+                    Row(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(6.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.92f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.Star, null, tint = StarColor, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            product.rating.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
             }
 
-            Column(Modifier.padding(10.dp)) {
-                Text(
-                    product.brand(isArabic),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Primary,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            // Name, price and the button sit close together; the brand is left to the product page.
+            Column(Modifier.padding(horizontal = 10.dp).padding(top = 6.dp, bottom = 8.dp)) {
                 Text(
                     product.name(isArabic),
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
                     fontWeight = FontWeight.Bold,
                     minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (product.rating > 0) {
-                        Icon(Icons.Filled.Star, null, tint = StarColor, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(product.rating.toString(), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                // Both prices share a line, so cards in a row stay level with or without a discount.
+                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        formatPrice(product.price),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                    if (product.hasDiscount) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            formatPrice(product.originalPrice),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                            textDecoration = TextDecoration.LineThrough,
+                            maxLines = 1
+                        )
                     }
                 }
-                Text(
-                    formatPrice(product.price),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                // The line is kept even without a discount so cards in a row stay level.
-                Text(
-                    if (product.hasDiscount) formatPrice(product.originalPrice) else " ",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
-                    textDecoration = if (product.hasDiscount) TextDecoration.LineThrough else null
-                )
                 Spacer(Modifier.height(6.dp))
                 CardButtons(product, actions)
             }
