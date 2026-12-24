@@ -13,6 +13,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.SafsafahApplication
+import com.example.feature.product.data.remote.stockAlertDto
 import com.example.core.Analytics
 import com.example.core.AppLanguage
 import com.example.core.Site
@@ -392,6 +394,18 @@ fun MainScreen(
                                 isAddingToCart = cartSnapshot.isAdding(product.id),
                                 onChangeQty = { qty -> onChangeQty(product, qty) },
                                 onViewCart = { openCartDrawer() },
+                                signedIn = isLoggedIn,
+                                onNotifyMe = { email, mobile ->
+                                    val container = (context.applicationContext as SafsafahApplication).container
+                                    try {
+                                        container.stockAlertApi.request(
+                                            product.id,
+                                            stockAlertDto(email, mobile, container.pushRegistrar.currentToken)
+                                        ).code()
+                                    } catch (e: java.io.IOException) {
+                                        null
+                                    }
+                                },
                                 onShare = {
                                     shareTarget = ShareTarget(
                                         product.name(isArabic),

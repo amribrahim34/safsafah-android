@@ -32,6 +32,9 @@ class PushRegistrar(
 
     @Volatile private var fcmToken: String? = null
 
+    /** This device's FCM token, once Firebase has given one. */
+    val currentToken: String? get() = fcmToken
+
     /** What was last sent successfully in this process, so repeats are skipped. */
     private var lastSent: Triple<String, String?, String>? = null
 

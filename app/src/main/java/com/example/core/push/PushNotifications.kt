@@ -31,7 +31,7 @@ object PushNotifications {
         val arabic = com.example.core.AppLanguage.isArabic
         val channel = NotificationChannel(
             CHANNEL_ID,
-            if (arabic) "العروض والأخبار" else "Offers and news",
+            if (arabic) "الطلبات والعروض" else "Orders and offers",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = if (arabic) "عروض صفصافة وتحديثات طلباتك" else "Safsafah offers and order updates"

@@ -9,6 +9,7 @@ The Android app for **Safsafah** (صفصافة), a skincare, haircare and beauty
 - **Home** — the website's sections as swipeable rows.
 - **Catalog** — search, full filters (skin and hair types and concerns listed separately), recommended highlight.
 - **Product page** — image and video gallery, share.
+- **Notify me when available** — on a sold-out product; one tap when signed in, email for guests.
 - **Cart and checkout** — cart drawer, promo codes, loyalty points, cash on delivery.
 - **Accounts** — sign in (including Google), favorites/wishlist.
 - **Skin and hair quiz** and **routines** (add a routine's products to the cart).

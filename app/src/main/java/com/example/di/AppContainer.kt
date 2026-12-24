@@ -71,6 +71,9 @@ class AppContainer(private val context: Context) {
     val beautyProfileApi get() = apiClient.beautyProfileApi
     val collaboratorApi get() = apiClient.collaboratorApi
 
+    // --- Back-in-stock requests ---
+    val stockAlertApi get() = apiClient.stockAlertApi
+
     // --- Push notifications ---
     val pushRegistrar: PushRegistrar by lazy { PushRegistrar(context, sessionManager, apiClient.deviceApi) }
 

@@ -66,7 +66,9 @@ fun ProductDetailsScreen(
     isAddingToCart: Boolean = false,
     onChangeQty: (Int) -> Unit = {},
     onViewCart: () -> Unit = {},
-    onShare: () -> Unit = {}
+    onShare: () -> Unit = {},
+    signedIn: Boolean = false,
+    onNotifyMe: suspend (email: String?, mobile: String?) -> Int? = { _, _ -> null }
 ) {
     Scaffold(
         topBar = {
@@ -368,6 +370,12 @@ fun ProductDetailsScreen(
                                 )
                             }
                         }
+                        !product.inStock -> NotifyWhenAvailableButton(
+                            isArabic = isArabic,
+                            signedIn = signedIn,
+                            request = onNotifyMe,
+                            modifier = Modifier.weight(1f)
+                        )
                         else -> Button(
                             onClick = onAddToCart,
                             enabled = product.inStock && !isAddingToCart,
