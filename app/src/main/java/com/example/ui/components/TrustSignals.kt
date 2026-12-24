@@ -23,10 +23,10 @@ private data class Trust(val icon: Int, val title: String, val description: Stri
 private fun trustItems() = listOf(
     Trust(
         R.drawable.ic_check_circle,
-        AppLanguage.text("من الوكيل المعتمد في مصر فقط", "Official Egyptian distributors only"),
+        AppLanguage.text("من تجار موثوقين", "From trusted merchants"),
         AppLanguage.text(
-            "نشتري كل ماركة من الوكيل الذي يعلنه موقعها الرسمي لمصر.",
-            "We buy each brand from the distributor it lists for Egypt."
+            "تجار جرّبناهم كثيرًا ونعرف أن منتجاتهم أصلية.",
+            "Merchants we have bought from many times and know sell original products."
         )
     ),
     Trust(
