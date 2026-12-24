@@ -370,12 +370,15 @@ fun ProductDetailsScreen(
                                 )
                             }
                         }
-                        !product.inStock -> NotifyWhenAvailableButton(
-                            isArabic = isArabic,
-                            signedIn = signedIn,
-                            request = onNotifyMe,
-                            modifier = Modifier.weight(1f)
-                        )
+                        // Keyed so "we'll let you know" never carries over to another product.
+                        !product.inStock -> key(product.id) {
+                            NotifyWhenAvailableButton(
+                                isArabic = isArabic,
+                                signedIn = signedIn,
+                                request = onNotifyMe,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         else -> Button(
                             onClick = onAddToCart,
                             enabled = product.inStock && !isAddingToCart,
