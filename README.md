@@ -1,18 +1,19 @@
-# SAFSAFAH
+# SAFSAFAH — Android app
 
-**SAFSAFAH** is an Egyptian Korean-beauty e-commerce Android app, specialized in Korean skincare and beauty products with a custom **skin-matching** experience. The app is fully bilingual (Arabic / English) with right-to-left (RTL) support and Arabic as the default language.
+The Android app for **Safsafah** (صفصافة), a skincare, haircare and beauty store in Egypt. Bilingual (Arabic by default, English) with right-to-left layout, built with Jetpack Compose and backed by the [Safsafah Laravel API](../safsafah-laravel) (`/api/app`).
 
 ---
 
 ## Features
 
-- **Product catalog** — browse Korean skincare products with images, ratings, prices, brands, and categories.
-- **Bilingual UI (AR / EN)** — every product carries Arabic and English fields; the UI switches language and layout direction (RTL/LTR) at runtime. Arabic is the default.
-- **Skin matching** — users build a *Beauty Profile* (skin type, concerns, favorite ingredients) and toggle "Skin Match" to filter products tailored to their skin.
-- **Advanced filtering** — filter by brand, category, price range, skin type, skin concern, recommended-only, and discounts-only.
-- **Favorites** — save products locally and view them in a dedicated favorites screen.
-- **Cart & checkout** — add/update/remove items, automatic subtotal and delivery-fee calculation (free delivery over 2000 EGP), and a Cash-on-Delivery checkout flow.
-- **Offline-friendly catalog** — ships with a curated local product set used as a fallback when the remote API is unavailable.
+- **Home** — the website's sections as swipeable rows.
+- **Catalog** — search, full filters (skin and hair types and concerns listed separately), recommended highlight.
+- **Product page** — image and video gallery, share.
+- **Cart and checkout** — cart drawer, promo codes, loyalty points, cash on delivery.
+- **Accounts** — sign in (including Google), favorites/wishlist.
+- **Skin and hair quiz** and **routines** (add a routine's products to the cart).
+- **Gift wheel**, **collaborator programme**, **WhatsApp chat sheet**.
+- **Push notifications** — registers the FCM token with the backend and opens notification links.
 
 ---
 
@@ -39,54 +40,18 @@
 
 ## Architecture
 
-The project follows **Clean Architecture**, organized by feature. Each feature is split into three layers, with dependencies pointing inward toward `domain`:
-
-```
-presentation  ──►  domain  ◄──  data
- (Compose +        (models,       (Room DAOs,
-  ViewModels)       use cases,     Retrofit API,
-                    repository      DTOs, repo
-                    interfaces)     implementations)
-```
-
-- **domain** — pure business models, repository *interfaces*, and use cases. No Android/framework dependencies.
-- **data** — Room entities/DAOs, Retrofit API + DTOs, and repository *implementations* that map DTOs/entities to domain models.
-- **presentation** — Jetpack Compose screens (stateless, state-hoisted) driven by `ViewModel`s that expose immutable `UiState` via `StateFlow`.
-
-### Project structure
+Organized by feature, with `data`, `domain` and `presentation` layers where a feature needs them; dependencies are wired by hand in `di/AppContainer.kt`.
 
 ```
 app/src/main/java/com/example/
-├── MainActivity.kt              # Single-activity entry point (Compose)
-├── SafsafahApplication.kt       # Application class; builds AppContainer
-├── di/
-│   └── AppContainer.kt          # Manual DI: wires repositories & use cases
-├── core/
-│   ├── database/                # Room AppDatabase + type converters
-│   └── network/                 # Retrofit ApiClient + AuthInterceptor
-├── ui/
-│   ├── MainScreen.kt            # Top-level navigation & app scaffold
-│   └── theme/                   # Compose theme (color, type)
-└── feature/
-    ├── product/                 # Catalog, details, favorites, filtering
-    │   ├── domain/   (model, repository, usecase)
-    │   ├── data/     (remote, local, repository)
-    │   └── presentation/  (ProductViewModel, ProductScreens)
-    ├── cart/                    # Cart & checkout
-    │   ├── domain/ · data/ · presentation/
-    └── beautyprofile/          # Skin profile for skin-matching
-        ├── domain/ · data/ · presentation/
+├── MainActivity.kt, SafsafahApplication.kt
+├── core/       network (Retrofit), database (Room), session, push, money, links, analytics
+├── di/         AppContainer
+├── feature/    auth, beautyprofile, cart, collaborator, giftwheel, product, quiz, routine
+└── ui/         MainScreen (navigation), home, account, shared components, theme
 ```
 
-### Navigation
-The app is single-activity. [`MainScreen`](app/src/main/java/com/example/ui/MainScreen.kt) hosts a sealed `Screen` hierarchy (`Home`, `Products`, `Favorites`, `BeautyProfile`, `Cart`, `Checkout`) and a modal navigation drawer for the cart.
-
-### State management
-Each `ViewModel` owns a private `MutableStateFlow<…UiState>` exposed as a read-only `StateFlow`. Composables collect it with `collectAsState()` and send events back through lambdas (unidirectional data flow). ViewModels are created via Compose `viewModelFactory`, reading dependencies from `AppContainer`.
-
-### Data layer notes
-- **Products** are currently served from a curated in-memory dataset in `ProductRepositoryImpl` (used as a fallback for previews). The Retrofit `ProductApi` / `ProductDto` define the intended remote contract (base URL `https://safsafah.com/api/`).
-- **Cart**, **favorites**, and the **beauty profile** are persisted locally in Room (`safsafah_database`).
+The app is single-activity: `ui/MainScreen.kt` hosts a sealed `Screen` hierarchy.
 
 ---
 
@@ -107,6 +72,16 @@ Each `ViewModel` owns a private `MutableStateFlow<…UiState>` exposed as a read
 4. Run the app on an emulator or a physical device (API 24+).
 
 > **Note:** Debug builds use Android's default auto-generated debug keystore (`~/.android/debug.keystore`), so no signing setup is needed for local development.
+
+### API address
+
+Production (`https://api.safsafah.com/api/app/`) is the default. For a local backend:
+
+```bash
+./gradlew installDebug -PAPI_BASE_URL=http://10.0.2.2:8000/api/app/
+```
+
+`./gradlew assemblePreview` builds a release-speed APK signed with the debug key, for trying on a phone.
 
 ### Configuration & secrets
 Secrets are loaded via the **Secrets Gradle Plugin** from `.env` (with `.env.example` as the fallback/template). Never commit `.env`, keystores (`*.jks`, `*.keystore`), or `google-services.json` — these are git-ignored.
