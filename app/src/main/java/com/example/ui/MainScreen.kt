@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.core.push.AskForNotificationsAfterOrder
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -272,6 +273,8 @@ fun MainScreen(
         cart = cartSnapshot,
         onChangeQty = onChangeQty
     )
+
+    AskForNotificationsAfterOrder(cartUiState.checkoutSuccess)
 
     Localized {
       Box(Modifier.fillMaxSize()) {

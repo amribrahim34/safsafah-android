@@ -1,3 +1,4 @@
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import java.util.Properties
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
@@ -8,6 +9,8 @@ plugins {
   alias(libs.plugins.roborazzi)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
+  alias(libs.plugins.firebase.crashlytics)
+  alias(libs.plugins.firebase.perf)
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.posthog)
 }
@@ -47,6 +50,8 @@ android {
     val postHogHost = envValue("POSTHOG_HOST").ifEmpty { "https://us.i.posthog.com" }
     buildConfigField("String", "POSTHOG_TOKEN", "\"${envValue("POSTHOG_TOKEN")}\"")
     buildConfigField("String", "POSTHOG_HOST", "\"$postHogHost\"")
+    // Analytics, Crashlytics and Performance collect in release builds only.
+    manifestPlaceholders["collectData"] = false
   }
 
   // Only ship the app's own languages (Arabic default + English); drops the dozens of
@@ -85,6 +90,7 @@ android {
       isDebuggable = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("release")
+      manifestPlaceholders["collectData"] = true
     }
     debug {
       // Uses the default auto-generated debug keystore (~/.android/debug.keystore)
@@ -95,6 +101,8 @@ android {
       initWith(getByName("release"))
       signingConfig = signingConfigs.getByName("debug")
       matchingFallbacks += "release"
+      manifestPlaceholders["collectData"] = false
+      configure<CrashlyticsExtension> { mappingFileUploadEnabled = false }
     }
   }
   compileOptions {
@@ -161,6 +169,9 @@ dependencies {
   implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
   implementation(libs.firebase.analytics)
+  implementation(libs.firebase.crashlytics)
+  implementation(libs.firebase.perf)
+  implementation(libs.firebase.config)
   // Push notifications (topics are managed by the backend; the app only registers its token).
   implementation(libs.firebase.messaging)
   implementation(libs.firebase.appcheck.recaptcha)

@@ -1,5 +1,6 @@
 package com.example.feature.product.presentation
 
+import com.example.core.Tracing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -118,13 +119,15 @@ class ProductViewModel(
                     .onFailure { failure = it }
             }
 
-            listOf(
-                section(productRepository::getHomeSections) { copy(homeSections = it) },
-                section(productRepository::getNewArrivals) { copy(newArrivals = it) },
-                section(productRepository::getHomeCategories) { copy(homeCategories = it) },
-                section(productRepository::getHomeBrands) { copy(homeBrands = it) },
-                section(productRepository::getBestSellers) { copy(bestSellers = it) }
-            ).joinAll()
+            Tracing.trace<Unit>(Tracing.HOME_LOAD, succeeded = { loaded }) {
+                listOf(
+                    section(productRepository::getHomeSections) { copy(homeSections = it) },
+                    section(productRepository::getNewArrivals) { copy(newArrivals = it) },
+                    section(productRepository::getHomeCategories) { copy(homeCategories = it) },
+                    section(productRepository::getHomeBrands) { copy(homeBrands = it) },
+                    section(productRepository::getBestSellers) { copy(bestSellers = it) }
+                ).joinAll()
+            }
 
             _uiState.update {
                 it.copy(isHomeLoading = false, homeError = if (loaded) null else failure?.toUserMessage())
@@ -260,7 +263,7 @@ class ProductViewModel(
         }
         _uiState.update { it.copy(detailError = null) }
         viewModelScope.launch {
-            getProductDetailsUseCase(productId)
+            Tracing.trace(Tracing.PRODUCT_PAGE_LOAD, succeeded = { it.isSuccess }) { getProductDetailsUseCase(productId) }
                 .onSuccess { details ->
                     _uiState.update { it.copy(selectedProduct = details) }
                 }

@@ -39,6 +39,11 @@
             </intent-filter>
         </service>
 
+        <!-- Collection is on in release builds only (see manifestPlaceholders). -->
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="${collectData}" />
+        <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="${collectData}" />
+        <meta-data android:name="firebase_performance_collection_enabled" android:value="${collectData}" />
+
         <!-- One activity: automatic screen views would all be "MainActivity". MainScreen reports them. -->
         <meta-data
             android:name="google_analytics_automatic_screen_reporting_enabled"

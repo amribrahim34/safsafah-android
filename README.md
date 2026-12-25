@@ -92,8 +92,18 @@ Secrets are loaded via the **Secrets Gradle Plugin** from `.env` (with `.env.exa
 ### Analytics
 Screens and view models report to `core/AnalyticsTracker.kt`, which sends the same GA4 events to Firebase and PostHog. No names, phones, emails or addresses. To watch events live in Firebase DebugView:
 ```
-adb shell setprop debug.firebase.analytics.app com.safsafah.cloudbusiness   # off: ... .none.
+adb shell setprop debug.firebase.analytics.app com.safsafah.cloudbusiness   # off: ... .none.   (release build only)
 ```
+
+### Monitoring
+Analytics, Crashlytics, Performance Monitoring and PostHog collect in the `release` build type only. Release builds upload the R8 mapping to Crashlytics by themselves.
+
+Remote Config keys (Firebase console):
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `min_supported_version_code` | number | `0` | Older builds show an update screen that opens Google Play |
+| `maintenance_mode` | boolean | `false` | The app shows a maintenance screen |
 
 ### PostHog (errors and session replay)
 Only the `release` build type sends anything, and only when `.env` has a token:

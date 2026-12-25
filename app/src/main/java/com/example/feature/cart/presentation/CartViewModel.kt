@@ -1,5 +1,6 @@
 package com.example.feature.cart.presentation
 
+import com.example.core.Tracing
 import com.example.core.Telemetry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -329,10 +330,12 @@ class CartViewModel(
         _uiState.value = _uiState.value.copy(isPlacingOrder = true, checkoutError = null)
         viewModelScope.launch {
             val usePoints = _uiState.value.usePoints && sessionManager.isLoggedIn
-            placeOrderUseCase(
-                CheckoutInfo(name = name, mobile = phone, address = address, notes = notes, usePoints = usePoints),
-                items
-            ).onSuccess { order ->
+            Tracing.trace(Tracing.CHECKOUT_SUBMIT, succeeded = { it.isSuccess }) {
+                placeOrderUseCase(
+                    CheckoutInfo(name = name, mobile = phone, address = address, notes = notes, usePoints = usePoints),
+                    items
+                )
+            }.onSuccess { order ->
                 AnalyticsTracker.purchase(order.id, order.total, order.shipping, analyticsItems)
                 if (_uiState.value.promo?.code.equals(wonCodeStore.code, ignoreCase = true)) wonCodeStore.code = null
                 clearCartUseCase()

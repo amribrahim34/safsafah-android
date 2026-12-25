@@ -1,5 +1,6 @@
 package com.example.core
 
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import android.app.Application
 import android.content.Context
 import android.os.Bundle
@@ -45,6 +46,15 @@ private class FirebaseSink(private val firebase: FirebaseAnalytics?) : Analytics
     }
 }
 
+/** Crashlytics only learns whose crash it was: the account id, nothing else. */
+private class CrashlyticsSink(private val crashlytics: FirebaseCrashlytics?) : AnalyticsSink {
+    override fun event(name: String, params: Map<String, Any>) = Unit
+    override fun screen(name: String) = Unit
+    override fun user(id: String?) {
+        crashlytics?.setUserId(id.orEmpty())
+    }
+}
+
 /** PostHog. Set up only in release builds (see [Telemetry]); elsewhere these calls do nothing. */
 private class PostHogSink : AnalyticsSink {
     private var identified = false
@@ -70,9 +80,11 @@ private class PostHogSink : AnalyticsSink {
  * expired token) is covered. Call after [Telemetry.init].
  */
 fun startAnalytics(app: Application, authState: Flow<AuthState>) {
-    val firebase = if (FirebaseApp.getApps(app).isEmpty()) null else FirebaseAnalytics.getInstance(app)
+    val firebase = runCatching { FirebaseAnalytics.getInstance(app) }.getOrNull()
+        .takeIf { FirebaseApp.getApps(app).isNotEmpty() }
     val sentOrders = app.getSharedPreferences("safsafah_analytics", Context.MODE_PRIVATE)
-    AnalyticsTracker.start(listOf(FirebaseSink(firebase), PostHogSink())) { orderId ->
+    val crashlytics = runCatching { FirebaseCrashlytics.getInstance() }.getOrNull()
+    AnalyticsTracker.start(listOf(FirebaseSink(firebase), CrashlyticsSink(crashlytics), PostHogSink())) { orderId ->
         !sentOrders.getBoolean("purchase_$orderId", false)
             .also { sentOrders.edit { putBoolean("purchase_$orderId", true) } }
     }

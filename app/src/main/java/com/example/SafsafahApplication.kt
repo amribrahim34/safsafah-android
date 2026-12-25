@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.core.RemoteFlags
 import com.example.core.startAnalytics
 import com.example.core.Telemetry
 import android.app.Application
@@ -19,10 +20,12 @@ class SafsafahApplication : Application(), ImageLoaderFactory {
         // Create the language state now: first touching it during composition crashes Compose.
         AppLanguage.init(this)
         container = AppContainer(this)
-        Telemetry.init(this)
+        // A monitoring SDK that fails to start must not stop the app from opening.
+        runCatching { Telemetry.init(this) }
         startAnalytics(this, container.sessionManager.authState)
         PushNotifications.createChannel(this)
         container.pushRegistrar.start()
+        RemoteFlags.start(BuildConfig.VERSION_CODE)
     }
 
     /**
