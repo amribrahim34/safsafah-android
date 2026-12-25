@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.core.AnalyticsTracker
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -193,7 +194,10 @@ fun ChatSheet(
 
                     Button(
                         onClick = {
-                            ChatLinks.whatsappUrl(whatsApp, message.ifBlank { defaultMessage }, pageUrl, pageLabel)?.let(::open)
+                            ChatLinks.whatsappUrl(whatsApp, message.ifBlank { defaultMessage }, pageUrl, pageLabel)?.let {
+                                AnalyticsTracker.whatsappClick(Uri.parse(pageUrl).path.orEmpty().ifEmpty { "/" })
+                                open(it)
+                            }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
                         shape = RoundedCornerShape(12.dp),

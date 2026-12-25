@@ -1,5 +1,6 @@
 package com.example.feature.product.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -12,5 +13,6 @@ data class FavoriteEntity(
     val brandEn: String,
     val price: Double,
     val imageUrl: String,
-    val rating: Double
+    val rating: Double,
+    @ColumnInfo(defaultValue = "") val sku: String = ""
 )

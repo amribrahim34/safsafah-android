@@ -1,6 +1,5 @@
 package com.example.ui
 
-import com.posthog.PostHog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -16,7 +15,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.SafsafahApplication
 import com.example.feature.product.data.remote.stockAlertDto
-import com.example.core.Analytics
+import com.example.core.AnalyticsTracker
 import com.example.core.AppLanguage
 import com.example.core.Site
 import com.example.core.push.PushDestination
@@ -147,14 +146,16 @@ fun MainScreen(
             )
         }
     }
-    LaunchedEffect(currentScreen) { Analytics.screen(currentScreen.javaClass.simpleName) }
-    // PostHog also counts product and routine pages, which open over the current screen.
+    // Product and routine pages open over the current screen, so they count as screens too.
     val screenName = when {
         activeProductId != null -> "Product"
         activeRoutineSlug != null -> "Routine"
         else -> currentScreen.javaClass.simpleName
     }
-    LaunchedEffect(screenName, activeProductId, activeRoutineSlug) { PostHog.screen(screenName) }
+    val screenKey = activeProductId ?: activeRoutineSlug.orEmpty()
+    LaunchedEffect(screenName, screenKey) { AnalyticsTracker.screen(screenName, screenKey) }
+    val cartOpen = drawerState.targetValue == DrawerValue.Open || screenName == "Cart"
+    LaunchedEffect(cartOpen) { if (cartOpen) cartViewModel.viewCart() }
 
     BackHandler(
         enabled = drawerState.isOpen || activeProductId != null || activeRoutineSlug != null || currentScreen != Screen.Home
@@ -179,9 +180,9 @@ fun MainScreen(
             price = product.price,
             imageUrl = product.imageUrl,
             brandAr = product.brandAr,
-            brandEn = product.brandEn
+            brandEn = product.brandEn,
+            sku = product.sku
         )
-        Analytics.addToCart(product.toAnalyticsItem())
         // Feedback comes from CartEvent (top toast) and the button switching to its "in cart" state.
     }
 
@@ -390,7 +391,7 @@ fun MainScreen(
                                 }
                             }
                         } else {
-                            LaunchedEffect(productId) { Analytics.viewItem(product.toAnalyticsItem()) }
+                            LaunchedEffect(productId) { AnalyticsTracker.viewItem(product.toAnalyticsItem()) }
                             ProductDetailsScreen(
                                 product = product,
                                 isArabic = isArabic,
@@ -431,7 +432,6 @@ fun MainScreen(
                             onBack = { activeRoutineSlug = null },
                             onRetry = { routineViewModel.openDetail(slug) },
                             onAddAll = { products, soldOut ->
-                                products.forEach { Analytics.addToCart(it.toAnalyticsItem()) }
                                 cartViewModel.addProducts(products, soldOut)
                             },
                             onViewCart = { openCartDrawer() },

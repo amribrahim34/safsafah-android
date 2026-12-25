@@ -149,6 +149,7 @@ class ProductRepositoryImpl(
     }
 
     private fun FavoriteEntity.toProduct(): Product = Product(
+        sku = sku,
         id = productId,
         nameAr = nameAr,
         nameEn = nameEn,
@@ -170,6 +171,7 @@ class ProductRepositoryImpl(
     )
 
     private fun Product.toFavoriteEntity(): FavoriteEntity = FavoriteEntity(
+        sku = sku,
         productId = id,
         nameAr = nameAr,
         nameEn = nameEn,

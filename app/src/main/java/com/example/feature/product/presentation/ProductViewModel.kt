@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.SafsafahApplication
-import com.example.core.Analytics
+import com.example.core.AnalyticsTracker
 import com.example.core.network.toUserMessage
 import com.example.core.session.SessionManager
 import com.example.feature.product.domain.model.AppSettings
@@ -162,7 +162,7 @@ class ProductViewModel(
         loadJob = viewModelScope.launch {
             delay(debounceMs)
             val query = buildQuery(page = 1)
-            query.searchQuery?.let(Analytics::search)
+            query.searchQuery?.let(AnalyticsTracker::search)
             getProductsUseCase(query)
                 .onSuccess { result ->
                     _uiState.update {
@@ -276,7 +276,7 @@ class ProductViewModel(
             if (isFav) {
                 productRepository.removeFavorite(product.id)
             } else {
-                Analytics.addToWishlist(product.toAnalyticsItem())
+                AnalyticsTracker.addToWishlist(product.toAnalyticsItem())
                 productRepository.addFavorite(product)
             }
         }

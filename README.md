@@ -89,6 +89,12 @@ Secrets are loaded via the **Secrets Gradle Plugin** from `.env` (with `.env.exa
 
 ---
 
+### Analytics
+Screens and view models report to `core/AnalyticsTracker.kt`, which sends the same GA4 events to Firebase and PostHog. No names, phones, emails or addresses. To watch events live in Firebase DebugView:
+```
+adb shell setprop debug.firebase.analytics.app com.safsafah.cloudbusiness   # off: ... .none.
+```
+
 ### PostHog (errors and session replay)
 Only the `release` build type sends anything, and only when `.env` has a token:
 ```

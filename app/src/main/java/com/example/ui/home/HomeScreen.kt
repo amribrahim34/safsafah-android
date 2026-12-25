@@ -1,5 +1,6 @@
 package com.example.ui.home
 
+import com.example.ui.components.ProductListViewed
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -99,7 +100,7 @@ fun HomeScreen(
     fun LazyListScope.productRow(key: String, title: String, products: List<Product>, filters: CatalogFilters) {
         if (products.isEmpty()) return
         item(key, contentType = "productSection") {
-            ProductSection(title, products, favoriteIds, actions) { onShowCatalog(filters) }
+            ProductSection(key, title, products, favoriteIds, actions) { onShowCatalog(filters) }
         }
     }
 
@@ -236,12 +237,14 @@ private fun SectionHeader(title: String, action: String, onAction: () -> Unit) {
 /** A titled row of product cards that swipes sideways, ending in a "View all" card. */
 @Composable
 private fun ProductSection(
+    listId: String,
     title: String,
     products: List<Product>,
     favoriteIds: Set<String>,
     actions: CardActions,
     onViewAll: () -> Unit
 ) {
+    ProductListViewed("home_$listId", products, title)
     Column(Modifier.fillMaxWidth().background(SectionBg).padding(bottom = 16.dp)) {
         SectionHeader(title, AppLanguage.text("المزيد", "View all"), onViewAll)
         LazyRow(

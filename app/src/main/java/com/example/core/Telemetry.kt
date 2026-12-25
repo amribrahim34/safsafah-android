@@ -2,17 +2,10 @@ package com.example.core
 
 import android.app.Application
 import com.example.BuildConfig
-import com.example.core.session.AuthState
 import com.posthog.PostHog
 import com.posthog.android.PostHogAndroid
 import com.posthog.android.PostHogAndroidConfig
 import com.squareup.moshi.JsonEncodingException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
@@ -23,7 +16,7 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 object Telemetry {
 
-    fun init(app: Application, authState: Flow<AuthState>) {
+    fun init(app: Application) {
         if (BuildConfig.BUILD_TYPE != "release" || BuildConfig.POSTHOG_TOKEN.isBlank()) return
 
         val config = PostHogAndroidConfig(BuildConfig.POSTHOG_TOKEN, host = BuildConfig.POSTHOG_HOST).apply {
@@ -36,22 +29,6 @@ object Telemetry {
             captureScreenViews = false
         }
         PostHogAndroid.setup(app, config)
-
-        // Follows the session, so every way in (password, Google, sign-up, a restored session) and
-        // every way out (log out, expired token) is covered.
-        CoroutineScope(Dispatchers.Main.immediate).launch {
-            var identified = false
-            authState.map { state -> state.user?.id?.takeIf { state.isLoggedIn && it > 0 } }
-                .distinctUntilChanged()
-                .collect { id ->
-                    if (id != null) {
-                        PostHog.identify(id.toString())
-                    } else if (identified) {
-                        PostHog.reset()
-                    }
-                    identified = id != null
-                }
-        }
     }
 
     /**

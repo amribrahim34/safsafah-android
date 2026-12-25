@@ -1,5 +1,6 @@
 package com.example.feature.product.domain.model
 
+import com.example.core.AnalyticsTracker
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -40,7 +41,8 @@ data class Product(
     val media: List<ProductMedia> = emptyList(),
     /** The website's address for the product page, per language; empty on older API responses. */
     val slugAr: String = "",
-    val slugEn: String = ""
+    val slugEn: String = "",
+    val sku: String = ""
 ) {
     /** The gallery to show: [media], or the main image when the API sent none. */
     fun gallery(): List<ProductMedia> =
@@ -62,7 +64,9 @@ data class Product(
     val hasDiscount: Boolean get() = originalPrice > price
 
     fun toAnalyticsItem(quantity: Int = 1) =
-        com.example.core.Analytics.Item(id, nameEn.ifBlank { nameAr }, brandEn.ifBlank { brandAr }, price, quantity)
+        AnalyticsTracker.Item(
+            AnalyticsTracker.itemId(id, sku), nameEn.ifBlank { nameAr }, brandEn.ifBlank { brandAr }, price, quantity
+        )
 }
 
 /** One product gallery item: an image, a direct video file, or a YouTube link. */

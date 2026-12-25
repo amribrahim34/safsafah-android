@@ -1,5 +1,6 @@
 package com.example.feature.routine.presentation
 
+import com.example.ui.components.ProductListViewed
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -374,6 +375,7 @@ private fun ColumnScope.RoutineContent(
     val donts = routine.donts(isArabic)
     val faqs = routine.faqs(isArabic)
 
+    ProductListViewed("routine", routine.steps.map { it.product })
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item("hero") {
             Column(

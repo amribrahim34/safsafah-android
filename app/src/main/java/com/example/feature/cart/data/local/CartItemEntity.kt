@@ -1,5 +1,6 @@
 package com.example.feature.cart.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.feature.cart.domain.model.CartItem
@@ -14,7 +15,8 @@ data class CartItemEntity(
     val qty: Int,
     val imageUrl: String,
     val brandAr: String,
-    val brandEn: String
+    val brandEn: String,
+    @ColumnInfo(defaultValue = "") val sku: String = ""
 ) {
     fun toDomain(): CartItem = CartItem(
         id = id,
@@ -25,7 +27,8 @@ data class CartItemEntity(
         qty = qty,
         imageUrl = imageUrl,
         brandAr = brandAr,
-        brandEn = brandEn
+        brandEn = brandEn,
+        sku = sku
     )
 
     companion object {
@@ -38,7 +41,8 @@ data class CartItemEntity(
             qty = item.qty,
             imageUrl = item.imageUrl,
             brandAr = item.brandAr,
-            brandEn = item.brandEn
+            brandEn = item.brandEn,
+            sku = item.sku
         )
     }
 }

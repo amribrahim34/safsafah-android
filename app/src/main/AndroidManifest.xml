@@ -39,6 +39,11 @@
             </intent-filter>
         </service>
 
+        <!-- One activity: automatic screen views would all be "MainActivity". MainScreen reports them. -->
+        <meta-data
+            android:name="google_analytics_automatic_screen_reporting_enabled"
+            android:value="false" />
+
         <!-- Used by Android for notifications that arrive while the app is in the background. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"

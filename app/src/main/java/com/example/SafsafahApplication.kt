@@ -1,12 +1,12 @@
 package com.example
 
+import com.example.core.startAnalytics
 import com.example.core.Telemetry
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
-import com.example.core.Analytics
 import com.example.core.AppLanguage
 import com.example.core.push.PushNotifications
 import com.example.di.AppContainer
@@ -18,9 +18,9 @@ class SafsafahApplication : Application(), ImageLoaderFactory {
         super.onCreate()
         // Create the language state now: first touching it during composition crashes Compose.
         AppLanguage.init(this)
-        Analytics.init(this)
         container = AppContainer(this)
-        Telemetry.init(this, container.sessionManager.authState)
+        Telemetry.init(this)
+        startAnalytics(this, container.sessionManager.authState)
         PushNotifications.createChannel(this)
         container.pushRegistrar.start()
     }

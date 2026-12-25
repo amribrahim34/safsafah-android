@@ -103,7 +103,8 @@ data class ProductDto(
             isInWishlist = isInWishlist,
             media = toMedia(),
             slugAr = slugAr.orEmpty(),
-            slugEn = slugEn.orEmpty()
+            slugEn = slugEn.orEmpty(),
+            sku = sku.orEmpty()
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.example.feature.product.presentation
 
+import com.example.ui.components.ProductListViewed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -100,6 +101,8 @@ fun CatalogScreen(
         runCatching { searchFocus.requestFocus() } // never worth a crash
         onSearchFocused()
     }
+
+    if (!uiState.isLoading) ProductListViewed("catalog", uiState.products)
 
     if (showFilters) {
         FilterSheet(uiState.options, filters, isLoggedIn, onApply = onFiltersChanged, onDismiss = { showFilters = false })

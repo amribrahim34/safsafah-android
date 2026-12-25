@@ -7,7 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.SafsafahApplication
-import com.example.core.Analytics
+import com.example.core.AnalyticsTracker
 import com.example.core.AppLanguage
 import com.example.feature.cart.domain.model.Order
 import com.example.feature.cart.domain.model.PointsInfo
@@ -124,26 +124,25 @@ class CartViewModel(
         }
     }
 
-    fun addToCart(productId: String, nameAr: String, nameEn: String, price: Double, imageUrl: String, brandAr: String, brandEn: String, qty: Int = 1) {
+    fun addToCart(productId: String, nameAr: String, nameEn: String, price: Double, imageUrl: String, brandAr: String, brandEn: String, qty: Int = 1, sku: String = "") {
         // Ignore double taps while the same product is still being added.
         if (productId in _uiState.value.addingIds) return
         _uiState.update { it.copy(addingIds = it.addingIds + productId) }
         viewModelScope.launch {
-            val result = runCatching {
-                addToCartUseCase(
-                    CartItem(
-                        productId = productId,
-                        productNameAr = nameAr,
-                        productNameEn = nameEn,
-                        price = price,
-                        qty = qty,
-                        imageUrl = imageUrl,
-                        brandAr = brandAr,
-                        brandEn = brandEn
-                    )
-                )
-            }
+            val item = CartItem(
+                productId = productId,
+                productNameAr = nameAr,
+                productNameEn = nameEn,
+                price = price,
+                qty = qty,
+                imageUrl = imageUrl,
+                brandAr = brandAr,
+                brandEn = brandEn,
+                sku = sku
+            )
+            val result = runCatching { addToCartUseCase(item) }
             if (result.isSuccess) {
+                AnalyticsTracker.addToCart(listOf(item.toAnalyticsItem()))
                 // Keep the spinner until the cart flow reflects the new item, so the button goes
                 // straight from "adding" to "in cart" without flashing the old state.
                 withTimeoutOrNull(2_000) { _uiState.first { productId in it.quantities } }
@@ -165,6 +164,7 @@ class CartViewModel(
         val inCart = _uiState.value.quantities.keys
         val (already, fresh) = products.partition { it.id in inCart }
         viewModelScope.launch {
+            val added = mutableListOf<Product>()
             val failed = fresh.count { product ->
                 runCatching {
                     addToCartUseCase(
@@ -176,14 +176,16 @@ class CartViewModel(
                             qty = 1,
                             imageUrl = product.imageUrl,
                             brandAr = product.brandAr,
-                            brandEn = product.brandEn
+                            brandEn = product.brandEn,
+                            sku = product.sku
                         )
                     )
-                }.onFailure {
+                }.onSuccess { added += product }.onFailure {
                     if (it is kotlin.coroutines.cancellation.CancellationException) throw it
                     Telemetry.captureError(it, "cart_add_routine")
                 }.isFailure
             }
+            AnalyticsTracker.addToCart(added.map { it.toAnalyticsItem() })
             _events.tryEmit(
                 if (failed > 0 && failed == fresh.size) CartEvent.AddFailed
                 else CartEvent.RoutineAdded(added = fresh.size - failed, alreadyThere = already.size, soldOut = soldOut)
@@ -193,41 +195,43 @@ class CartViewModel(
 
     /** Sets a product's cart quantity directly (0 removes it); used by the card steppers. */
     fun setQty(productId: String, qty: Int) {
+        val item = cartItem(productId) ?: return
         viewModelScope.launch {
             if (qty <= 0) removeFromCartUseCase(productId) else updateCartQtyUseCase(productId, qty)
+            reportQtyChange(item, qty.coerceAtLeast(0) - item.qty)
         }
     }
 
-    fun incrementQty(productId: String, currentQty: Int) {
-        viewModelScope.launch {
-            updateCartQtyUseCase(productId, currentQty + 1)
-        }
+    fun incrementQty(productId: String, currentQty: Int) = setQty(productId, currentQty + 1)
+
+    fun decrementQty(productId: String, currentQty: Int) = setQty(productId, currentQty - 1)
+
+    fun removeFromCart(productId: String) = setQty(productId, 0)
+
+    private fun cartItem(productId: String) = _uiState.value.cartItems.firstOrNull { it.productId == productId }
+
+    private fun reportQtyChange(item: CartItem, change: Int) {
+        if (change > 0) AnalyticsTracker.addToCart(listOf(item.toAnalyticsItem(change)))
+        if (change < 0) AnalyticsTracker.removeFromCart(listOf(item.toAnalyticsItem(-change)))
     }
 
-    fun decrementQty(productId: String, currentQty: Int) {
-        viewModelScope.launch {
-            updateCartQtyUseCase(productId, currentQty - 1)
-        }
-    }
-
-    fun removeFromCart(productId: String) {
-        viewModelScope.launch {
-            removeFromCartUseCase(productId)
-        }
-    }
+    /** The cart was opened. */
+    fun viewCart() = AnalyticsTracker.viewCart(analyticsItems())
 
     /** The last gift wheel code won on this device, to prefill the promo field. */
     fun savedCode(): String = wonCodeStore.code.orEmpty()
 
-    private fun analyticsItems() = _uiState.value.cartItems.map {
-        Analytics.Item(it.productId, it.productNameEn, it.brandEn, it.price, it.qty)
-    }
+    private fun analyticsItems() = _uiState.value.cartItems.map { it.toAnalyticsItem() }
 
     fun beginCheckout() {
         resetCheckout()
         loadPoints()
         restorePromo()
-        Analytics.beginCheckout(analyticsItems())
+        viewModelScope.launch {
+            // "Order now" opens checkout while the product is still being added.
+            withTimeoutOrNull(2_000) { _uiState.first { it.addingIds.isEmpty() && it.cartItems.isNotEmpty() } }
+            AnalyticsTracker.beginCheckout(analyticsItems())
+        }
     }
 
     /** Reloads the points balance from the server (no-op for guests). */
@@ -320,7 +324,8 @@ class CartViewModel(
         if (items.isEmpty() || _uiState.value.isPlacingOrder || _uiState.value.isApplyingPromo) return
 
         val analyticsItems = analyticsItems()
-        Analytics.addPaymentInfo("cod", analyticsItems)
+        AnalyticsTracker.addShippingInfo(analyticsItems)
+        AnalyticsTracker.addPaymentInfo("cod", analyticsItems)
         _uiState.value = _uiState.value.copy(isPlacingOrder = true, checkoutError = null)
         viewModelScope.launch {
             val usePoints = _uiState.value.usePoints && sessionManager.isLoggedIn
@@ -328,7 +333,7 @@ class CartViewModel(
                 CheckoutInfo(name = name, mobile = phone, address = address, notes = notes, usePoints = usePoints),
                 items
             ).onSuccess { order ->
-                Analytics.purchase(order.id, order.total, order.shipping, analyticsItems)
+                AnalyticsTracker.purchase(order.id, order.total, order.shipping, analyticsItems)
                 if (_uiState.value.promo?.code.equals(wonCodeStore.code, ignoreCase = true)) wonCodeStore.code = null
                 clearCartUseCase()
                 _uiState.value = _uiState.value.copy(

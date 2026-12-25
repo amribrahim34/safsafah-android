@@ -1,5 +1,6 @@
 package com.example.feature.product.presentation
 
+import com.example.ui.components.ProductListViewed
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -456,6 +457,7 @@ fun FavoritesScreen(
                 }
             }
         } else {
+            ProductListViewed("favorites", uiState.favorites)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize().padding(paddingValues),

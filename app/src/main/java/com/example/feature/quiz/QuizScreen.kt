@@ -1,5 +1,6 @@
 package com.example.feature.quiz
 
+import com.example.ui.components.ProductListViewed
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -428,6 +429,7 @@ private fun ColumnScope.Results(
                 )
             }
             // The cards bring their own side padding; cancel the screen's so they line up.
+            ProductListViewed("quiz_matches", matches.products)
             Box(Modifier.layoutBleed(16.dp)) { ProductPairs(matches.products, favoriteIds, actions) }
             Spacer(Modifier.height(14.dp))
             Button(

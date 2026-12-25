@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.SafsafahApplication
-import com.example.core.Analytics
+import com.example.core.AnalyticsTracker
 import com.example.core.AppLanguage
 import com.example.core.network.toUserMessage
 import com.example.core.session.AuthState
@@ -52,7 +52,7 @@ class AuthViewModel(
     }
 
     fun loginWithGoogle(idToken: String) {
-        submit({ isNewUser -> if (isNewUser == true) Analytics.signUp("google") else Analytics.login("google") }) {
+        submit({ isNewUser -> if (isNewUser == true) AnalyticsTracker.signUp("google") else AnalyticsTracker.login("google") }) {
             googleLoginUseCase(idToken)
         }
     }
@@ -67,12 +67,12 @@ class AuthViewModel(
 
     fun login(identifier: String, password: String) {
         if (!validateLogin(identifier, password)) return
-        submit({ Analytics.login("email") }) { loginUseCase(identifier, password) }
+        submit({ AnalyticsTracker.login("email") }) { loginUseCase(identifier, password) }
     }
 
     fun register(name: String, email: String, phone: String, password: String) {
         if (!validateRegister(name, email, phone, password)) return
-        submit({ Analytics.signUp("email") }) { registerUseCase(name, email, phone, password) }
+        submit({ AnalyticsTracker.signUp("email") }) { registerUseCase(name, email, phone, password) }
     }
 
     fun logout() {
