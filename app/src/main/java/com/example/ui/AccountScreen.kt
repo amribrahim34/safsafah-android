@@ -77,7 +77,7 @@ fun AccountScreen(
                 } else {
                     Text(AppLanguage.text("أهلاً بك في صفصافة", "Welcome to Safsafah"),
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink)
-                    Text(AppLanguage.text("سجّل الدخول لمتابعة طلباتك ومفضلتك.", "Sign in to keep your orders and favorites."),
+                    Text(AppLanguage.text("سجّلي الدخول لمتابعة طلباتك ومفضلتك.", "Sign in to keep your orders and favorites."),
                         color = TextSecondary)
                     Spacer(Modifier.height(12.dp))
                     Button(onClick = onSignIn, modifier = Modifier.testTag("account_sign_in")) {
@@ -89,7 +89,7 @@ fun AccountScreen(
         Row(AppLanguage.text("المفضلة", "Favorites"), rememberVectorPainter(Icons.Outlined.FavoriteBorder)) { onNavigate(Screen.Favorites) }
         Row(AppLanguage.text("اختبار البشرة", "Skin quiz"), rememberVectorPainter(Icons.Default.Face)) { onNavigate(Screen.Quiz) }
         Row(AppLanguage.text("روتينات العناية", "Care routines"), rememberVectorPainter(Icons.Default.DateRange)) { onNavigate(Screen.Routines) }
-        Row(AppLanguage.text("انضم لبرنامج التعاون", "Join as a collaborator"), rememberVectorPainter(Icons.Default.Star)) {
+        Row(AppLanguage.text("انضمي لبرنامج التعاون", "Join as a collaborator"), rememberVectorPainter(Icons.Default.Star)) {
             onNavigate(Screen.Collaborate)
         }
 
@@ -113,7 +113,7 @@ fun AccountScreen(
         Row(AppLanguage.text("من نحن", "About us"), rememberVectorPainter(Icons.Default.Info)) {
             uriHandler.openUri(Site.url(Site.ABOUT))
         }
-        Row(AppLanguage.text("تواصل معنا", "Contact us"), rememberVectorPainter(Icons.Default.Email)) {
+        Row(AppLanguage.text("تواصلي معنا", "Contact us"), rememberVectorPainter(Icons.Default.Email)) {
             uriHandler.openUri(Site.url(Site.CONTACT))
         }
         androidx.compose.foundation.layout.Row(

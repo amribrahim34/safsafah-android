@@ -33,17 +33,17 @@ fun validateApplication(values: Map<ApplicationField, String>): Map<ApplicationF
     val links = LINK_FIELDS.filter { value(it).isNotEmpty() }
     if (links.isEmpty()) {
         errors[ApplicationField.INSTAGRAM] = AppLanguage.text(
-            "أضف رابطاً واحداً على الأقل يجد فيه جمهورك حسابك.",
+            "أضيفي رابطاً واحداً على الأقل يجد فيه جمهورك حسابك.",
             "Add at least one link where your audience can find you."
         )
     }
     links.filterNot { URL_PATTERN.containsMatchIn(value(it)) }.forEach {
-        errors[it] = AppLanguage.text("اكتب رابطاً كاملاً يبدأ بـ https://", "Enter a full link that starts with https://")
+        errors[it] = AppLanguage.text("اكتبي رابطاً كاملاً يبدأ بـ https://", "Enter a full link that starts with https://")
     }
     val code = value(ApplicationField.CODE)
     if (code.isNotEmpty() && !CODE_PATTERN.matches(code)) {
         errors[ApplicationField.CODE] = AppLanguage.text(
-            "استخدم من 3 إلى 30 حرفاً أو رقماً إنجليزياً دون مسافات.",
+            "استخدمي من 3 إلى 30 حرفاً أو رقماً إنجليزياً دون مسافات.",
             "Use 3 to 30 letters or numbers, with no spaces."
         )
     }
@@ -146,7 +146,7 @@ class CollaboratorViewModel(private val api: CollaboratorApi) : ViewModel() {
                     isSubmitting = false,
                     errors = mapOf(
                         ApplicationField.CODE to AppLanguage.text(
-                            "هذا الكود غير متاح. جرّب كوداً آخر.",
+                            "هذا الكود غير متاح. جرّبي كوداً آخر.",
                             "This code is not available. Please try another one."
                         )
                     )
@@ -155,7 +155,7 @@ class CollaboratorViewModel(private val api: CollaboratorApi) : ViewModel() {
                 it.copy(
                     isSubmitting = false,
                     formError = AppLanguage.text(
-                        "لم نتمكن من إرسال طلبك. حاول مرة أخرى.",
+                        "لم نتمكن من إرسال طلبك. حاولي مرة أخرى.",
                         "We could not send your application. Please try again."
                     )
                 )

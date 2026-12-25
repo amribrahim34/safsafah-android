@@ -182,7 +182,7 @@ private fun AddButtons(product: Product, actions: CardActions, shape: RoundedCor
                 contentPadding = PaddingValues(horizontal = 4.dp),
                 modifier = Modifier.weight(1f).height(40.dp)
             ) {
-                Text(AppLanguage.text("اطلب الآن", "Order now"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                Text(AppLanguage.text("اطلبي الآن", "Order now"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
             FilledIconButton(
                 onClick = { actions.onAddToCart(product) },
@@ -192,7 +192,7 @@ private fun AddButtons(product: Product, actions: CardActions, shape: RoundedCor
             ) {
                 Icon(
                     Icons.Filled.ShoppingCart,
-                    contentDescription = AppLanguage.text("أضف للسلة", "Add to cart"),
+                    contentDescription = AppLanguage.text("أضيفي للسلة", "Add to cart"),
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -206,7 +206,7 @@ private fun AddButtons(product: Product, actions: CardActions, shape: RoundedCor
             ) {
                 Icon(Icons.Filled.ShoppingCart, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(AppLanguage.text("أضف للسلة", "Add to cart"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                Text(AppLanguage.text("أضيفي للسلة", "Add to cart"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
         }
     }

@@ -55,9 +55,9 @@ fun NotifyWhenAvailableButton(
                 status == 422 -> {
                     // Signed in with an expired session counts as a guest, so ask for the email.
                     sheetOpen = true
-                    error = text("اكتب بريد إلكتروني ورقم موبايل صحيح", "Enter a valid email and mobile number")
+                    error = text("اكتبي بريد إلكتروني ورقم موبايل صحيح", "Enter a valid email and mobile number")
                 }
-                else -> error = text("حصلت مشكلة، حاول تاني", "Something went wrong, please try again")
+                else -> error = text("حصلت مشكلة، حاولي تاني", "Something went wrong, please try again")
             }
         }
     }
@@ -74,7 +74,7 @@ fun NotifyWhenAvailableButton(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = if (done) text("هنبلغك أول ما يتوفر", "We'll let you know")
-                else text("أبلغني عند التوفر", "Notify me when available"),
+                else text("أبلغيني عند التوفر", "Notify me when available"),
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
             )
@@ -112,7 +112,7 @@ fun NotifyWhenAvailableButton(
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Primary),
                     shape = RoundedCornerShape(8.dp)
-                ) { Text(text("أبلغني عند التوفر", "Notify me when available"), fontWeight = FontWeight.Bold) }
+                ) { Text(text("أبلغيني عند التوفر", "Notify me when available"), fontWeight = FontWeight.Bold) }
             }
         }
     }

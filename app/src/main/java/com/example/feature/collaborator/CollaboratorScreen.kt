@@ -79,13 +79,13 @@ fun CollaboratorScreen(
                 !isLoggedIn -> {
                     Text(
                         AppLanguage.text(
-                            "ملفك كمتعاون مرتبط بحسابك على صفصافة. سجّل الدخول للتقديم.",
+                            "ملفك كمتعاونة مرتبط بحسابك على صفصافة. سجّلي الدخول للتقديم.",
                             "Your collaborator profile is attached to your Safsafah account. Sign in to apply."
                         ),
                         color = TextSecondary
                     )
                     Spacer(Modifier.height(12.dp))
-                    PrimaryButton(AppLanguage.text("سجّل الدخول وقدّم طلبك", "Sign in to apply"), "collab_sign_in", onClick = onSignIn)
+                    PrimaryButton(AppLanguage.text("سجّلي الدخول وقدّمي طلبك", "Sign in to apply"), "collab_sign_in", onClick = onSignIn)
                 }
                 state.isLoading && !state.loaded ->
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -105,7 +105,7 @@ fun CollaboratorScreen(
 private fun Hero(onApply: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth().background(Ink).padding(16.dp)) {
         Text(
-            AppLanguage.text("شارك ما تحبه، واربح من كل طلب.", "Share what you love. Earn on every order."),
+            AppLanguage.text("شاركي ما تحبينه، واربحي من كل طلب.", "Share what you love. Earn on every order."),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
             color = Color.White
@@ -113,7 +113,7 @@ private fun Hero(onApply: (() -> Unit)?) {
         Spacer(Modifier.height(8.dp))
         Text(
             AppLanguage.text(
-                "انضم إلى برنامج التعاون مع صفصافة. تحصل على كود خصم باسمك تشاركه مع متابعيك. يوفّرون في طلباتهم، وأنت تربح عمولة على كل طلب يتم بكودك.",
+                "انضمي إلى برنامج التعاون مع صفصافة. تحصلين على كود خصم باسمك تشاركينه مع متابعيك. يوفّرون في طلباتهم، وأنتِ تربحين عمولة على كل طلب يتم بكودك.",
                 "Join the Safsafah collaboration program. You get a personal promo code to share with your followers. They save on their order, and you earn a commission on every order placed with your code."
             ),
             color = Color.White.copy(alpha = 0.85f)
@@ -124,7 +124,7 @@ private fun Hero(onApply: (() -> Unit)?) {
                 onClick = onApply,
                 modifier = Modifier.height(48.dp).testTag("collab_hero_apply"),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Ink)
-            ) { Text(AppLanguage.text("قدّم طلب الانضمام", "Apply to join"), fontWeight = FontWeight.Bold) }
+            ) { Text(AppLanguage.text("قدّمي طلب الانضمام", "Apply to join"), fontWeight = FontWeight.Bold) }
         }
         Spacer(Modifier.height(16.dp))
         Image(
@@ -156,19 +156,19 @@ private fun Titled(title: String, body: String, marker: String) {
 @Composable
 private fun Steps() {
     val steps = listOf(
-        AppLanguage.text("قدّم طلبك", "Apply") to AppLanguage.text(
-            "سجّل الدخول واملأ طلباً قصيراً: أين يتابعك جمهورك وما الكود الذي تفضّله.",
+        AppLanguage.text("قدّمي طلبك", "Apply") to AppLanguage.text(
+            "سجّلي الدخول واملئي طلباً قصيراً: أين يتابعك جمهورك وما الكود الذي تفضّلينه.",
             "Log in and fill in a short application: where your audience follows you and the code you would like."
         ),
-        AppLanguage.text("احصل على كودك", "Get your code") to AppLanguage.text(
+        AppLanguage.text("احصلي على كودك", "Get your code") to AppLanguage.text(
             "بعد الموافقة ننشئ لك كود الخصم الخاص بك ونتفق معك على نسبة العمولة.",
             "Once we approve you, we create your personal promo code and agree your commission rate with you."
         ),
-        AppLanguage.text("شاركه", "Share it") to AppLanguage.text(
+        AppLanguage.text("شاركيه", "Share it") to AppLanguage.text(
             "كل من يكتبه عند إتمام الطلب يحصل على الخصم، ويُسجَّل الطلب باسمك.",
             "Anyone who enters it at checkout gets the discount, and the order is linked to you."
         ),
-        AppLanguage.text("اربح واستلم أرباحك", "Earn and get paid") to AppLanguage.text(
+        AppLanguage.text("اربحي واستلمي أرباحك", "Earn and get paid") to AppLanguage.text(
             "عند تسليم الطلب تُضاف عمولتك إلى رصيدك. الطلبات الملغاة والمستردة لا تحقق شيئاً.",
             "When an order is delivered, your commission is added to your balance. Canceled and refunded orders earn nothing."
         )
@@ -187,16 +187,16 @@ private fun Benefits() {
             "Your followers get a real discount, so recommending Safsafah is easy to say yes to."
         ),
         AppLanguage.text("عمولة على كل طلب مكتمل", "Commission on every completed order") to AppLanguage.text(
-            "تربح نسبة من قيمة الطلب بعد الخصم، دون احتساب الشحن.",
+            "تربحين نسبة من قيمة الطلب بعد الخصم، دون احتساب الشحن.",
             "You earn a percentage of the order value after the discount, with shipping excluded."
         ),
         AppLanguage.text("متابعة كل شيء", "See everything") to AppLanguage.text(
-            "ترى كودك وأرباحك والطلبات التي تمت به.",
+            "ترين كودك وأرباحك والطلبات التي تمت به.",
             "Your code, your earnings and the orders made with it."
         )
     )
     Column(Modifier.fillMaxWidth().background(PrimaryLight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SectionTitle(AppLanguage.text("ماذا تحصل عليه", "What you get"))
+        SectionTitle(AppLanguage.text("ماذا تحصلين عليه", "What you get"))
         items.forEach { (title, body) -> Titled(title, body, "•") }
     }
 }
@@ -214,7 +214,7 @@ private fun Promise() {
             Spacer(Modifier.height(4.dp))
             Text(
                 AppLanguage.text(
-                    "رشّح المنتجات بصدق وقل لجمهورك ما تراه حقاً. نرجو ألا تَعِد بنتائج طبية، وألا تقدّم منتجاً تجميلياً على أنه علاج.",
+                    "رشّحي المنتجات بصدق وقولي لجمهورك ما ترينه حقاً. نرجو ألا تَعِدي بنتائج طبية، وألا تقدّمي منتجاً تجميلياً على أنه علاج.",
                     "Recommend products honestly and tell your audience what you really think. Please do not promise medical results or present a cosmetic product as a treatment."
                 ),
                 style = MaterialTheme.typography.bodyMedium
@@ -286,7 +286,7 @@ private fun ApplicationForm(state: CollaboratorUiState, viewModel: CollaboratorV
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(AppLanguage.text("قدّم طلب الانضمام", "Apply to join"))
+        SectionTitle(AppLanguage.text("قدّمي طلب الانضمام", "Apply to join"))
         if (state.profile?.status == "REJECTED") {
             Text(
                 AppLanguage.text(
@@ -296,17 +296,17 @@ private fun ApplicationForm(state: CollaboratorUiState, viewModel: CollaboratorV
                 color = DiscountRed
             )
         }
-        Text(AppLanguage.text("أضف رابطاً واحداً على الأقل لحسابك أو صفحتك.", "Add at least one link to your profile or page."), color = TextSecondary)
+        Text(AppLanguage.text("أضيفي رابطاً واحداً على الأقل لحسابك أو صفحتك.", "Add at least one link to your profile or page."), color = TextSecondary)
         field(ApplicationField.INSTAGRAM, AppLanguage.text("رابط إنستجرام", "Instagram link"), KeyboardType.Uri)
         field(ApplicationField.TIKTOK, AppLanguage.text("رابط تيك توك", "TikTok link"), KeyboardType.Uri)
         field(ApplicationField.FACEBOOK, AppLanguage.text("رابط فيسبوك", "Facebook link"), KeyboardType.Uri)
         field(ApplicationField.YOUTUBE, AppLanguage.text("رابط يوتيوب", "YouTube link"), KeyboardType.Uri)
-        field(ApplicationField.CODE, AppLanguage.text("الكود الذي تفضّله (اختياري)", "Code you would like (optional)"))
+        field(ApplicationField.CODE, AppLanguage.text("الكود الذي تفضّلينه (اختياري)", "Code you would like (optional)"))
         field(ApplicationField.METHOD, AppLanguage.text("طريقة استلام الأرباح (اختياري)", "Payout method (optional)"), latin = false)
         field(ApplicationField.DETAILS, AppLanguage.text("الرقم أو الحساب (اختياري)", "Number or account (optional)"))
         state.formError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         PrimaryButton(
-            if (state.isSubmitting) AppLanguage.text("جارٍ الإرسال…", "Sending…") else AppLanguage.text("أرسل الطلب", "Send application"),
+            if (state.isSubmitting) AppLanguage.text("جارٍ الإرسال…", "Sending…") else AppLanguage.text("أرسلي الطلب", "Send application"),
             "collab_submit",
             enabled = !state.isSubmitting,
             onClick = viewModel::submit
@@ -321,11 +321,11 @@ private fun Membership(state: CollaboratorUiState) {
     val uriHandler = LocalUriHandler.current
     Column(Modifier.padding(16.dp).testTag("collab_status_${profile.status}").postHogMask(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val (title, body) = when (profile.status) {
-            "ACTIVE" -> AppLanguage.text("أنت متعاون معنا", "You are a collaborator") to
-                AppLanguage.text("شارك كودك واربح من كل طلب يتم تسليمه.", "Share your code and earn on every delivered order.")
+            "ACTIVE" -> AppLanguage.text("أنتِ متعاونة معنا", "You are a collaborator") to
+                AppLanguage.text("شاركي كودك واربحي من كل طلب يتم تسليمه.", "Share your code and earn on every delivered order.")
             "SUSPENDED" -> AppLanguage.text("حسابك متوقف مؤقتاً", "Your account is paused") to
                 AppLanguage.text(
-                    "لا تُحتسب عمولة على الطلبات الجديدة أثناء التوقف. تواصل معنا لمعرفة المزيد.",
+                    "لا تُحتسب عمولة على الطلبات الجديدة أثناء التوقف. تواصلي معنا لمعرفة المزيد.",
                     "New orders do not earn commission while it is paused. Contact us to know more."
                 )
             else -> AppLanguage.text(
@@ -357,7 +357,7 @@ private fun Membership(state: CollaboratorUiState) {
                         if (!code.active) Text(AppLanguage.text("غير مفعّل", "Not active"), color = DiscountRed)
                     }
                     TextButton(onClick = { clipboard.setText(AnnotatedString(code.code)) }) {
-                        Text(AppLanguage.text("انسخ الكود", "Copy code"), fontWeight = FontWeight.Bold)
+                        Text(AppLanguage.text("انسخي الكود", "Copy code"), fontWeight = FontWeight.Bold)
                     }
                 }
             }

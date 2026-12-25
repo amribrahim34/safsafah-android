@@ -155,7 +155,7 @@ fun HomeScreen(
                     Block.Categories -> if (uiState.homeCategories.isNotEmpty()) {
                         item("categories", contentType = "categories") {
                             Column(Modifier.padding(bottom = 8.dp)) {
-                                SectionHeader(AppLanguage.text("تسوق حسب الفئة", "Shop by category"), AppLanguage.text("الكل", "View all")) {
+                                SectionHeader(AppLanguage.text("تسوقي حسب الفئة", "Shop by category"), AppLanguage.text("الكل", "View all")) {
                                     onShowCatalog(CatalogFilters())
                                 }
                                 CategoryCarousel(uiState.homeCategories) {
@@ -173,7 +173,7 @@ fun HomeScreen(
                     Block.Brands -> if (uiState.homeBrands.isNotEmpty()) {
                         item("brands", contentType = "brands") {
                             Column(Modifier.padding(bottom = 8.dp)) {
-                                SectionHeader(AppLanguage.text("تسوق حسب العلامة التجارية", "Shop by brand"), AppLanguage.text("الكل", "View all")) {
+                                SectionHeader(AppLanguage.text("تسوقي حسب العلامة التجارية", "Shop by brand"), AppLanguage.text("الكل", "View all")) {
                                     onShowCatalog(CatalogFilters())
                                 }
                                 BrandCarousel(uiState.homeBrands) { onShowCatalog(CatalogFilters(brandIds = setOf(it.id))) }

@@ -52,19 +52,19 @@ enum class AuthReason(private val emoji: String) {
     val title: String
         get() = when (this) {
             General -> AppLanguage.text("أهلاً بك في صفصافة", "Welcome to Safsafah")
-            SaveQuiz -> AppLanguage.text("احفظ ملف بشرتك", "Save your skin profile")
-            Promo -> AppLanguage.text("سجّل الدخول لاستخدام الكود", "Sign in to use your code")
-            Collaborate -> AppLanguage.text("سجّل الدخول لتقديم طلبك", "Sign in to apply")
+            SaveQuiz -> AppLanguage.text("احفظي ملف بشرتك", "Save your skin profile")
+            Promo -> AppLanguage.text("سجّلي الدخول لاستخدام الكود", "Sign in to use your code")
+            Collaborate -> AppLanguage.text("سجّلي الدخول لتقديم طلبك", "Sign in to apply")
         }
 
     val subtitle: String
         get() = when (this) {
             General -> AppLanguage.text(
-                "سجّل الدخول أو أنشئ حسابًا لمتابعة طلباتك ومفضلتك ونقاطك.",
+                "سجّلي الدخول أو أنشئي حسابًا لمتابعة طلباتك ومفضلتك ونقاطك.",
                 "Sign in or create an account to keep your orders, favorites and points."
             )
             SaveQuiz -> AppLanguage.text(
-                "إجاباتك محفوظة على هذا الهاتف. سجّل الدخول أو أنشئ حسابًا وسنحفظها في ملفك ونرشح لك منتجات تناسبك.",
+                "إجاباتك محفوظة على هذا الهاتف. سجّلي الدخول أو أنشئي حسابًا وسنحفظها في ملفك ونرشح لك منتجات تناسبك.",
                 "Your answers are safe on this phone. Sign in or create an account and we'll save them to your profile and recommend products for you."
             )
             Promo -> AppLanguage.text(

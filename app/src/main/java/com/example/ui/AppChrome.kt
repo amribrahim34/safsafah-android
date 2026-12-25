@@ -69,7 +69,7 @@ fun SafsafahTopBar(
                 Icon(Icons.Default.Search, null, tint = Primary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    AppLanguage.text("ابحث عن منتج أو ماركة", "Search products or brands"),
+                    AppLanguage.text("ابحثي عن منتج أو ماركة", "Search products or brands"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                     maxLines = 1,

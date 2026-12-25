@@ -150,7 +150,7 @@ fun AddToCartIconButton(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = AppLanguage.text("أضف إلى السلة", "Add to cart"),
+            contentDescription = AppLanguage.text("أضيفي إلى السلة", "Add to cart"),
             tint = Color.White,
             modifier = Modifier.size(size / 2)
         )

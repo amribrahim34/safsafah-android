@@ -128,7 +128,7 @@ fun FilterSheetContent(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text(AppLanguage.text("ابحث عن ماركة", "Search brands")) },
+                    placeholder = { Text(AppLanguage.text("ابحثي عن ماركة", "Search brands")) },
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()

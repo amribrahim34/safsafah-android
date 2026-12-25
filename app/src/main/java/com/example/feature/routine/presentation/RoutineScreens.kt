@@ -121,7 +121,7 @@ fun RoutinesScreen(
             state.failed -> item("failed") {
                 MessageWithAction(
                     AppLanguage.text("تعذر تحميل الروتينات.", "We couldn't load the routines."),
-                    AppLanguage.text("حاول مرة أخرى", "Try again"),
+                    AppLanguage.text("حاولي مرة أخرى", "Try again"),
                     onRetry
                 )
             }
@@ -304,7 +304,7 @@ fun RoutineDetailScreen(
             RoutineDetailState.Failed -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 MessageWithAction(
                     AppLanguage.text("تعذر تحميل الروتين.", "We couldn't load this routine."),
-                    AppLanguage.text("حاول مرة أخرى", "Try again"),
+                    AppLanguage.text("حاولي مرة أخرى", "Try again"),
                     onRetry
                 )
             }
@@ -524,7 +524,7 @@ private fun ColumnScope.RoutineContent(
                             when {
                                 buyable.isEmpty() -> AppLanguage.text("غير متوفر حاليًا", "Out of stock")
                                 allInCart -> AppLanguage.text("الروتين في السلة، عرض السلة", "In your cart, view cart")
-                                else -> AppLanguage.text("أضف الروتين كله للسلة", "Add the whole routine")
+                                else -> AppLanguage.text("أضيفي الروتين كله للسلة", "Add the whole routine")
                             },
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -635,7 +635,7 @@ private fun StepCard(step: RoutineStep, number: Int, isLast: Boolean, showSchedu
                             add(frequencyLabel(step))
                         }
                         if (amount.isNotEmpty()) add(AppLanguage.text("الكمية: $amount", "Amount: $amount"))
-                        step.waitMinutes?.let { add(AppLanguage.text("انتظر $it دقيقة", "Wait $it min")) }
+                        step.waitMinutes?.let { add(AppLanguage.text("انتظري $it دقيقة", "Wait $it min")) }
                     }
                     if (chips.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))

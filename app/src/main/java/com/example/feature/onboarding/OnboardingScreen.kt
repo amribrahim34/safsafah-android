@@ -97,7 +97,7 @@ fun OnboardingScreen(onStartQuiz: () -> Unit, onBrowse: () -> Unit, modifier: Mo
                     colors = ButtonDefaults.buttonColors(containerColor = Primary, contentColor = Color.White)
                 ) {
                     Text(
-                        if (last) AppLanguage.text("اعرف المناسب لبشرتك", "Find what suits me")
+                        if (last) AppLanguage.text("اعرفي المناسب لبشرتك", "Find what suits me")
                         else AppLanguage.text("التالي", "Next"),
                         fontWeight = FontWeight.Bold
                     )
@@ -106,7 +106,7 @@ fun OnboardingScreen(onStartQuiz: () -> Unit, onBrowse: () -> Unit, modifier: Mo
                 Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
                     if (last) {
                         TextButton(onClick = onBrowse, modifier = Modifier.testTag("onboarding_browse")) {
-                            Text(AppLanguage.text("تصفح المتجر", "Browse the store"), color = Primary)
+                            Text(AppLanguage.text("تصفحي المتجر", "Browse the store"), color = Primary)
                         }
                     }
                 }
@@ -137,7 +137,7 @@ private fun Page(index: Int) {
                     Body(AppLanguage.text("منتجات للبشرة والشعر والجمال", "Skincare, haircare and beauty products"))
                 }
                 1 -> {
-                    Title(AppLanguage.text("مش عارف إيه يناسب بشرتك؟", "Not sure what suits your skin?"))
+                    Title(AppLanguage.text("مش عارفة إيه يناسب بشرتك؟", "Not sure what suits your skin?"))
                     Body(
                         AppLanguage.text(
                             "3 أسئلة في حوالي 30 ثانية، وكمان روتينات عناية جاهزة",
@@ -146,7 +146,7 @@ private fun Page(index: Int) {
                     )
                 }
                 else -> {
-                    Title(AppLanguage.text("اتسوّق وانت مطمّن", "Shop with peace of mind"))
+                    Title(AppLanguage.text("اتسوّقي وانتِ مطمّنة", "Shop with peace of mind"))
                     Spacer(Modifier.height(14.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Point(R.drawable.ic_cash, Primary, AppLanguage.text("الدفع عند الاستلام", "Cash on delivery"))

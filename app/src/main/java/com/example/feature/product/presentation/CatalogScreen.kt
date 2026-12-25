@@ -127,7 +127,7 @@ fun CatalogScreen(
                         OutlinedTextField(
                             value = uiState.searchQuery,
                             onValueChange = onSearchChanged,
-                            placeholder = { Text(AppLanguage.text("ابحث عن منتج أو ماركة", "Search products or brands")) },
+                            placeholder = { Text(AppLanguage.text("ابحثي عن منتج أو ماركة", "Search products or brands")) },
                             leadingIcon = { Icon(Icons.Default.Search, null, tint = Primary) },
                             trailingIcon = if (uiState.searchQuery.isNotEmpty()) {
                                 {

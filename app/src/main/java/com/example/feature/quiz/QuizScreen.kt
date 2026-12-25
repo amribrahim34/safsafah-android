@@ -64,7 +64,7 @@ fun QuizScreen(
                 options == null && state.loadFailed -> Centered {
                     Text(AppLanguage.text("تعذر تحميل الأسئلة", "We couldn't load the questions"), fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = viewModel::loadOptions) { Text(AppLanguage.text("حاول مرة أخرى", "Try again")) }
+                    Button(onClick = viewModel::loadOptions) { Text(AppLanguage.text("حاولي مرة أخرى", "Try again")) }
                 }
                 options == null -> Centered {
                     CircularProgressIndicator()
@@ -101,7 +101,7 @@ private fun Centered(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun Intro() {
     Text(
-        AppLanguage.text("اعرف المنتجات المناسبة لبشرتك", "Find the right skincare for your skin"),
+        AppLanguage.text("اعرفي المنتجات المناسبة لبشرتك", "Find the right skincare for your skin"),
         style = MaterialTheme.typography.headlineSmall,
         fontWeight = FontWeight.ExtraBold,
         color = Ink
@@ -176,7 +176,7 @@ private fun Choice(label: String, selected: Boolean, modifier: Modifier = Modifi
 private fun SkinTypeStep(types: List<FilterOption>, selected: Int?, onSelect: (Int) -> Unit) {
     StepTitle(
         AppLanguage.text("ما نوع بشرتك؟", "What's your skin type?"),
-        AppLanguage.text("اختر الأقرب لبشرتك", "Pick the one that fits best")
+        AppLanguage.text("اختاري الأقرب لبشرتك", "Pick the one that fits best")
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         types.forEach { type ->
@@ -193,7 +193,7 @@ private fun SkinTypeStep(types: List<FilterOption>, selected: Int?, onSelect: (I
 private fun ConcernStep(concerns: List<FilterOption>, selected: Set<Int>, onToggle: (Int) -> Unit) {
     StepTitle(
         AppLanguage.text("ما هي مشاكل بشرتك الأساسية؟", "What are your main skin concerns?"),
-        AppLanguage.text("اختر كل ما ينطبق عليك", "Choose everything that applies")
+        AppLanguage.text("اختاري كل ما ينطبق عليك", "Choose everything that applies")
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         concerns.chunked(2).forEach { pair ->
@@ -222,7 +222,7 @@ private fun IngredientStep(ingredients: List<FilterOption>, answers: QuizAnswers
     StepTitle(
         AppLanguage.text("هل هناك شيء نعرفه عن بشرتك؟", "Anything we should know?"),
         AppLanguage.text(
-            "اختياري. إذا لم تكن متأكدًا، انتقل مباشرة إلى نتيجتك.",
+            "اختياري. إذا لم تكوني متأكدة، انتقلي مباشرة إلى نتيجتك.",
             "Optional. If you're not sure, go straight to your results."
         )
     )
@@ -243,7 +243,7 @@ private fun IngredientStep(ingredients: List<FilterOption>, answers: QuizAnswers
     OutlinedTextField(
         value = query,
         onValueChange = { query = it },
-        placeholder = { Text(AppLanguage.text("ابحث في المكونات", "Search ingredients")) },
+        placeholder = { Text(AppLanguage.text("ابحثي في المكونات", "Search ingredients")) },
         leadingIcon = { Icon(Icons.Default.Search, null) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
@@ -283,12 +283,12 @@ private fun QuizNavigation(state: QuizUiState, isLoggedIn: Boolean, onBack: () -
     val ready = state.answers.canLeave(state.step)
     val hint = when {
         state.saveFailed -> AppLanguage.text(
-            "تعذر حفظ ملفك. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.",
+            "تعذر حفظ ملفك. تحققي من الاتصال بالإنترنت وحاولي مرة أخرى.",
             "We couldn't save your profile. Check your connection and try again."
         )
         ready -> null
-        state.step == 0 -> AppLanguage.text("اختر نوع بشرتك للمتابعة", "Choose your skin type to continue")
-        else -> AppLanguage.text("اختر مشكلة واحدة على الأقل للمتابعة", "Choose at least one concern to continue")
+        state.step == 0 -> AppLanguage.text("اختاري نوع بشرتك للمتابعة", "Choose your skin type to continue")
+        else -> AppLanguage.text("اختاري مشكلة واحدة على الأقل للمتابعة", "Choose at least one concern to continue")
     }
     Surface(shadowElevation = 8.dp) {
         Column(Modifier.padding(12.dp)) {
@@ -316,8 +316,8 @@ private fun QuizNavigation(state: QuizUiState, isLoggedIn: Boolean, onBack: () -
                         when {
                             state.saving -> AppLanguage.text("جاري الحفظ...", "Saving...")
                             state.step < QUIZ_STEPS - 1 -> AppLanguage.text("التالي", "Next")
-                            isLoggedIn -> AppLanguage.text("احفظ واعرض نتيجتي", "Save and see my results")
-                            else -> AppLanguage.text("اعرض نتيجتي", "See my results")
+                            isLoggedIn -> AppLanguage.text("احفظي واعرضي نتيجتي", "Save and see my results")
+                            else -> AppLanguage.text("اعرضي نتيجتي", "See my results")
                         },
                         fontWeight = FontWeight.Bold
                     )
@@ -402,19 +402,19 @@ private fun ColumnScope.Results(
         QuizMatches.Loading -> Centered { CircularProgressIndicator() }
         QuizMatches.Failed -> Centered {
             Text(AppLanguage.text("تعذر تحميل النتائج.", "We couldn't load your matches."), color = TextSecondary)
-            Button(onClick = viewModel::loadMatches) { Text(AppLanguage.text("حاول مرة أخرى", "Try again")) }
+            Button(onClick = viewModel::loadMatches) { Text(AppLanguage.text("حاولي مرة أخرى", "Try again")) }
         }
         is QuizMatches.Ready -> if (matches.products.isEmpty()) {
             Text(
                 AppLanguage.text(
-                    "لا توجد منتجات تطابق إجاباتك حاليًا. تصفح المتجر أو أعد الاختبار.",
+                    "لا توجد منتجات تطابق إجاباتك حاليًا. تصفحي المتجر أو أعيدي الاختبار.",
                     "No products match your answers yet. Browse the shop or retake the quiz."
                 ),
                 color = TextSecondary
             )
             Spacer(Modifier.height(10.dp))
             Button(onClick = { onSeeAll(CatalogFilters()) }, modifier = Modifier.fillMaxWidth()) {
-                Text(AppLanguage.text("تصفح المتجر", "Browse the shop"))
+                Text(AppLanguage.text("تصفحي المتجر", "Browse the shop"))
             }
         } else {
             if (matches.relaxed) {
@@ -437,7 +437,7 @@ private fun ColumnScope.Results(
                 modifier = Modifier.fillMaxWidth().height(48.dp).testTag("quiz_see_all")
             ) {
                 Text(
-                    AppLanguage.text("اعرض كل النتائج (${matches.total})", "See all matches (${matches.total})"),
+                    AppLanguage.text("اعرضي كل النتائج (${matches.total})", "See all matches (${matches.total})"),
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -447,7 +447,7 @@ private fun ColumnScope.Results(
     RoutineMatchesSection(state.routines, onOpenRoutine, onSeeRoutines)
 
     TextButton(onClick = viewModel::retake, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-        Text(AppLanguage.text("أعد الاختبار", "Retake the quiz"), fontWeight = FontWeight.Bold)
+        Text(AppLanguage.text("أعيدي الاختبار", "Retake the quiz"), fontWeight = FontWeight.Bold)
     }
 
     if (!isLoggedIn) {
@@ -455,14 +455,14 @@ private fun ColumnScope.Results(
         Surface(shape = RoundedCornerShape(20.dp), color = PrimaryLight, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text(
-                    AppLanguage.text("احفظ ملف بشرتك", "Keep your skin profile"),
+                    AppLanguage.text("احفظي ملف بشرتك", "Keep your skin profile"),
                     fontWeight = FontWeight.ExtraBold,
                     color = Ink
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     AppLanguage.text(
-                        "إجاباتك محفوظة على هذا الهاتف. سجّل الدخول أو أنشئ حسابًا لتُحفظ في ملفك وتحصل على ترشيحات أدق.",
+                        "إجاباتك محفوظة على هذا الهاتف. سجّلي الدخول أو أنشئي حسابًا لتُحفظ في ملفك وتحصلي على ترشيحات أدق.",
                         "Your answers are saved on this phone. Sign in or create an account to keep them in your profile and get better matches."
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -474,7 +474,7 @@ private fun ColumnScope.Results(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Primary),
                     modifier = Modifier.fillMaxWidth().height(48.dp).testTag("quiz_sign_in")
-                ) { Text(AppLanguage.text("سجّل الدخول أو أنشئ حسابًا", "Sign in or create an account"), fontWeight = FontWeight.Bold) }
+                ) { Text(AppLanguage.text("سجّلي الدخول أو أنشئي حسابًا", "Sign in or create an account"), fontWeight = FontWeight.Bold) }
             }
         }
     } else if (state.saving) {
@@ -482,7 +482,7 @@ private fun ColumnScope.Results(
             modifier = Modifier.align(Alignment.CenterHorizontally))
     } else if (state.saveFailed) {
         Text(
-            AppLanguage.text("تعذر حفظ ملفك. تحقق من الاتصال وحاول مرة أخرى.", "We couldn't save your profile. Check your connection and try again."),
+            AppLanguage.text("تعذر حفظ ملفك. تحققي من الاتصال وحاولي مرة أخرى.", "We couldn't save your profile. Check your connection and try again."),
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodySmall
         )
