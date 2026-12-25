@@ -1,5 +1,6 @@
 package com.example.feature.product.data.repository
 
+import com.example.core.Telemetry
 import com.example.core.session.SessionManager
 import com.example.feature.product.data.local.FavoriteDao
 import com.example.feature.product.data.local.FavoriteEntity
@@ -50,36 +51,36 @@ class ProductRepositoryImpl(
             hasNextPage = response.meta?.hasNextPage ?: false,
             total = response.meta?.total ?: response.data.size
         )
-    }.onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }
+    }.onFailure { Telemetry.captureError(it, "api_getProducts") }.onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }
 
     override suspend fun getProductDetails(id: String): Result<Product> = runCatching {
         val dto = productApi.getProductDetails(id).data
         withContext(Dispatchers.Default) { dto.toDomain() }
-    }
+    }.onFailure { Telemetry.captureError(it, "api_getProductDetails") }
 
     override suspend fun getHomeSections(): Result<List<HomeSection>> = runCatching {
         val dtos = productApi.getHomeSections().data
         // Mapping strips HTML from every description: keep it off the main thread.
         withContext(Dispatchers.Default) { dtos.map { it.toDomain() } }
-    }
+    }.onFailure { Telemetry.captureError(it, "api_getHomeSections") }
 
     override suspend fun getNewArrivals(): Result<List<Product>> = runCatching {
         val dtos = productApi.getNewArrivals().data
         withContext(Dispatchers.Default) { dtos.map { it.toDomain() } }
-    }
+    }.onFailure { Telemetry.captureError(it, "api_getNewArrivals") }
 
     override suspend fun getBestSellers(): Result<List<Product>> = runCatching {
         val dtos = productApi.getBestSellers().data
         withContext(Dispatchers.Default) { dtos.map { it.toDomain() } }
-    }
+    }.onFailure { Telemetry.captureError(it, "api_getBestSellers") }
 
     override suspend fun getHomeCategories(): Result<List<Category>> = runCatching {
         productApi.getHomeCategories().data.map { it.toDomain() }
-    }
+    }.onFailure { Telemetry.captureError(it, "api_getHomeCategories") }
 
     override suspend fun getHomeBrands(): Result<List<Brand>> = runCatching {
         productApi.getHomeBrands().data.map { it.toDomain() }
-    }
+    }.onFailure { Telemetry.captureError(it, "api_getHomeBrands") }
 
     override suspend fun getFilterOptions(): Result<FilterOptions> = runCatching {
         FilterOptions(
@@ -92,7 +93,7 @@ class ProductRepositoryImpl(
             hairConcerns = optionalOptions { productApi.getHairConcerns().data.map { it.toFilterOption() } },
             activeIngredients = productApi.getActiveIngredients().data.map { it.toFilterOption() }
         )
-    }
+    }.onFailure { Telemetry.captureError(it, "api_getFilterOptions") }
 
     private suspend fun optionalOptions(load: suspend () -> List<FilterOption>): List<FilterOption> =
         try {
@@ -105,7 +106,7 @@ class ProductRepositoryImpl(
 
     override suspend fun getSettings(): Result<AppSettings> = runCatching {
         productApi.getSettings().data.toDomain()
-    }
+    }.onFailure { Telemetry.captureError(it, "api_getSettings") }
 
     // --- Favorites / wishlist ---
 
@@ -118,7 +119,7 @@ class ProductRepositoryImpl(
         favoriteDao.addFavorite(product.toFavoriteEntity())
         if (sessionManager.isLoggedIn) {
             product.id.toIntOrNull()?.let { id ->
-                runCatching { wishlistApi.addToWishlist(id) }
+                runCatching { wishlistApi.addToWishlist(id) }.onFailure { Telemetry.captureError(it, "wishlist") }
             }
         }
     }
@@ -127,7 +128,7 @@ class ProductRepositoryImpl(
         favoriteDao.removeFavorite(productId)
         if (sessionManager.isLoggedIn) {
             productId.toIntOrNull()?.let { id ->
-                runCatching { wishlistApi.removeFromWishlist(id) }
+                runCatching { wishlistApi.removeFromWishlist(id) }.onFailure { Telemetry.captureError(it, "wishlist") }
             }
         }
     }
@@ -136,7 +137,7 @@ class ProductRepositoryImpl(
 
     override suspend fun syncWishlist() {
         if (!sessionManager.isLoggedIn) return
-        runCatching { wishlistApi.getWishlist().data.map { it.toDomain() } }
+        runCatching { wishlistApi.getWishlist().data.map { it.toDomain() } }.onFailure { Telemetry.captureError(it, "wishlist") }
             .onSuccess { products ->
                 favoriteDao.clearAll()
                 favoriteDao.addFavorites(products.map { it.toFavoriteEntity() })

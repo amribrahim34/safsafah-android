@@ -1,5 +1,6 @@
 package com.example.feature.quiz
 
+import com.example.core.Telemetry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -147,7 +148,10 @@ class QuizViewModel(
                         )
                     }
                 }
-                .onFailure { _uiState.update { it.copy(loadFailed = true) } }
+                .onFailure { err ->
+                    Telemetry.captureError(err, "quiz_load")
+                    _uiState.update { it.copy(loadFailed = true) }
+                }
         }
     }
 
@@ -212,6 +216,7 @@ class QuizViewModel(
                 draftStore.clear()
                 loadMatches()
             }.onFailure {
+                Telemetry.captureError(it, "quiz_save")
                 _uiState.update { it.copy(saving = false, saveFailed = true) }
             }
         }

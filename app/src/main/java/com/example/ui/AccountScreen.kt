@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.posthog.android.replay.PostHogMaskModifier.postHogMask
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -47,10 +48,11 @@ fun AccountScreen(
             Column(Modifier.padding(20.dp)) {
                 if (isLoggedIn) {
                     Text(name.ifBlank { AppLanguage.text("حسابي", "My account") },
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink)
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink,
+                        modifier = Modifier.postHogMask())
                     // Guest accounts carry a placeholder address nobody should see.
                     if (email.isNotBlank() && !email.endsWith("@guest.safsafah.com")) {
-                        Text(email, color = TextSecondary)
+                        Text(email, color = TextSecondary, modifier = Modifier.postHogMask())
                     }
                     if (points != null) {
                         Spacer(Modifier.height(12.dp))

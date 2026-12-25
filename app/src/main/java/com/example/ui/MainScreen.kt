@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.posthog.PostHog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -147,6 +148,13 @@ fun MainScreen(
         }
     }
     LaunchedEffect(currentScreen) { Analytics.screen(currentScreen.javaClass.simpleName) }
+    // PostHog also counts product and routine pages, which open over the current screen.
+    val screenName = when {
+        activeProductId != null -> "Product"
+        activeRoutineSlug != null -> "Routine"
+        else -> currentScreen.javaClass.simpleName
+    }
+    LaunchedEffect(screenName, activeProductId, activeRoutineSlug) { PostHog.screen(screenName) }
 
     BackHandler(
         enabled = drawerState.isOpen || activeProductId != null || activeRoutineSlug != null || currentScreen != Screen.Home

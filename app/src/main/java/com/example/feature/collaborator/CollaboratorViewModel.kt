@@ -1,5 +1,6 @@
 package com.example.feature.collaborator
 
+import com.example.core.Telemetry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -79,7 +80,10 @@ class CollaboratorViewModel(private val api: CollaboratorApi) : ViewModel() {
                         it.copy(isLoading = false, loaded = true, profile = response.data, stats = response.stats)
                     }
                 }
-                .onFailure { err -> _uiState.update { it.copy(isLoading = false, loadError = err.toUserMessage()) } }
+                .onFailure { err ->
+                    Telemetry.captureError(err, "collaborator_profile")
+                    _uiState.update { it.copy(isLoading = false, loadError = err.toUserMessage()) }
+                }
         }
     }
 
@@ -118,7 +122,10 @@ class CollaboratorViewModel(private val api: CollaboratorApi) : ViewModel() {
                         it.copy(isSubmitting = false, profile = response.data, justApplied = true, values = emptyMap())
                     }
                 }
-                .onFailure { err -> onSubmitFailed(err) }
+                .onFailure { err ->
+                    Telemetry.captureError(err, "collaborator_apply")
+                    onSubmitFailed(err)
+                }
         }
     }
 

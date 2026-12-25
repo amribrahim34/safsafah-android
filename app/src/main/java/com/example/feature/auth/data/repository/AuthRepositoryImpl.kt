@@ -1,5 +1,6 @@
 package com.example.feature.auth.data.repository
 
+import com.example.core.Telemetry
 import com.example.core.session.AuthUser
 import com.example.core.session.SessionManager
 import com.example.feature.auth.data.remote.AuthApi
@@ -24,7 +25,7 @@ class AuthRepositoryImpl(
             val user = response.user.toDomain()
             sessionManager.saveSession(response.token, user)
             user
-        }
+        }.onFailure { Telemetry.captureError(it, "login") }
 
     override suspend fun register(
         name: String,
@@ -43,13 +44,13 @@ class AuthRepositoryImpl(
         val user = response.user.toDomain()
         sessionManager.saveSession(response.token, user)
         user
-    }
+    }.onFailure { Telemetry.captureError(it, "register") }
 
     override suspend fun loginWithGoogle(idToken: String): Result<Boolean> = runCatching {
         val response = authApi.google(GoogleLoginRequestDto(idToken))
         sessionManager.saveSession(response.token, response.user.toDomain())
         response.isNewUser
-    }
+    }.onFailure { Telemetry.captureError(it, "google_login") }
 
     override suspend fun isGoogleSignInAvailable(): Boolean = runCatching {
         authApi.probeGoogle(emptyMap()).code() == 422

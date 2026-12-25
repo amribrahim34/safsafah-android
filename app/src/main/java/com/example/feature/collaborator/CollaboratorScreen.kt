@@ -1,5 +1,6 @@
 package com.example.feature.collaborator
 
+import com.posthog.android.replay.PostHogMaskModifier.postHogMask
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -280,7 +281,7 @@ private fun ApplicationForm(state: CollaboratorUiState, viewModel: CollaboratorV
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
             // Links and codes read left to right even in Arabic.
             textStyle = LocalTextStyle.current.copy(textDirection = if (latin) TextDirection.Ltr else TextDirection.Content),
-            modifier = Modifier.fillMaxWidth().testTag("collab_${field.name.lowercase()}")
+            modifier = Modifier.fillMaxWidth().testTag("collab_${field.name.lowercase()}").postHogMask()
         )
     }
 
@@ -318,7 +319,7 @@ private fun Membership(state: CollaboratorUiState) {
     val profile = state.profile ?: return
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
-    Column(Modifier.padding(16.dp).testTag("collab_status_${profile.status}"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(16.dp).testTag("collab_status_${profile.status}").postHogMask(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val (title, body) = when (profile.status) {
             "ACTIVE" -> AppLanguage.text("أنت متعاون معنا", "You are a collaborator") to
                 AppLanguage.text("شارك كودك واربح من كل طلب يتم تسليمه.", "Share your code and earn on every delivered order.")

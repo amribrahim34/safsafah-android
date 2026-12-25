@@ -1,5 +1,6 @@
 package com.example.feature.auth.presentation
 
+import com.posthog.android.replay.PostHogMaskModifier.postHogMask
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -208,7 +209,7 @@ private fun AuthSheetContent(
                 onValueChange = { name = it },
                 label = { Text(AppLanguage.text("الاسم", "Full name")) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().postHogMask(),
                 colors = fieldColors
             )
             Spacer(Modifier.height(10.dp))
@@ -218,7 +219,7 @@ private fun AuthSheetContent(
                 label = { Text(AppLanguage.text("البريد الإلكتروني", "Email")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().postHogMask(),
                 colors = fieldColors
             )
             Spacer(Modifier.height(10.dp))
@@ -228,7 +229,7 @@ private fun AuthSheetContent(
                 label = { Text(AppLanguage.text("رقم الموبايل", "Mobile number")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().postHogMask(),
                 colors = fieldColors
             )
         } else {
@@ -237,7 +238,7 @@ private fun AuthSheetContent(
                 onValueChange = { identifier = it },
                 label = { Text(AppLanguage.text("البريد الإلكتروني أو الموبايل", "Email or mobile")) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().postHogMask(),
                 colors = fieldColors
             )
         }
@@ -249,7 +250,7 @@ private fun AuthSheetContent(
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().postHogMask(),
             colors = fieldColors
         )
 
@@ -260,7 +261,7 @@ private fun AuthSheetContent(
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().postHogMask()
             )
         }
 

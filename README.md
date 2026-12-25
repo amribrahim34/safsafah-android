@@ -89,6 +89,14 @@ Secrets are loaded via the **Secrets Gradle Plugin** from `.env` (with `.env.exa
 
 ---
 
+### PostHog (errors and session replay)
+Only the `release` build type sends anything, and only when `.env` has a token:
+```
+POSTHOG_TOKEN=phc_...        # the website's NEXT_PUBLIC_POSTHOG_KEY
+POSTHOG_HOST=https://us.i.posthog.com
+```
+`bundleRelease` / `assembleRelease` also upload the R8 mapping, which needs `hog auth login` once on the build machine.
+
 ## Building & Testing
 
 ```bash

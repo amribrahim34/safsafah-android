@@ -1,3 +1,4 @@
+import java.util.Properties
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
 plugins {
@@ -8,7 +9,16 @@ plugins {
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
   alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.posthog)
 }
+
+// PostHog settings from .env. Read here because the secrets plugin cannot write an empty value,
+// and an empty token is how PostHog is left off.
+val env = Properties().apply {
+  val file = rootProject.file(".env")
+  if (file.exists()) file.inputStream().use { load(it) }
+}
+fun envValue(key: String) = env.getProperty(key).orEmpty().trim().removeSurrounding("\"")
 
 android {
   namespace = "com.example"
@@ -34,6 +44,9 @@ android {
     buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
     buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
+    val postHogHost = envValue("POSTHOG_HOST").ifEmpty { "https://us.i.posthog.com" }
+    buildConfigField("String", "POSTHOG_TOKEN", "\"${envValue("POSTHOG_TOKEN")}\"")
+    buildConfigField("String", "POSTHOG_HOST", "\"$postHogHost\"")
   }
 
   // Only ship the app's own languages (Arabic default + English); drops the dozens of
@@ -103,6 +116,7 @@ android {
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
+  ignoreList.add("POSTHOG_.*")
 }
 
 googleServices {
@@ -161,6 +175,8 @@ dependencies {
   testImplementation(libs.moshi.kotlin)
   implementation(libs.moshi)
   implementation(libs.okhttp)
+  // Error tracking and session replay (release builds only, see core/Telemetry.kt).
+  implementation(libs.posthog.android)
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
@@ -182,3 +198,6 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
 }
+
+// PostHog is off in preview builds, so their mappings are not uploaded (and need no hog login).
+tasks.matching { it.name == "uploadPostHogProguardMappingsPreview" }.configureEach { enabled = false }

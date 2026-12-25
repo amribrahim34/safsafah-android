@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.core.Telemetry
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -19,6 +20,7 @@ class SafsafahApplication : Application(), ImageLoaderFactory {
         AppLanguage.init(this)
         Analytics.init(this)
         container = AppContainer(this)
+        Telemetry.init(this, container.sessionManager.authState)
         PushNotifications.createChannel(this)
         container.pushRegistrar.start()
     }

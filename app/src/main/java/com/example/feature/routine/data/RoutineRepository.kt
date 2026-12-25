@@ -1,5 +1,6 @@
 package com.example.feature.routine.data
 
+import com.example.core.Telemetry
 import com.example.feature.routine.domain.RoutineDetail
 import com.example.feature.routine.domain.RoutineSummary
 import kotlinx.coroutines.Dispatchers
@@ -25,10 +26,10 @@ class RoutineRepository(private val api: RoutineApi) {
             // A routine with no steps has nothing to show or buy.
             dtos.map { it.toSummary() }.filter { it.stepsCount > 0 }
         }
-    }.onFailure { if (it is CancellationException) throw it }
+    }.onFailure { Telemetry.captureError(it, "api_routines") }.onFailure { if (it is CancellationException) throw it }
 
     suspend fun details(slug: String): Result<RoutineDetail> = runCatching {
         val dto = api.getRoutine(slug).data
         withContext(Dispatchers.Default) { dto.toDetail() }
-    }.onFailure { if (it is CancellationException) throw it }
+    }.onFailure { Telemetry.captureError(it, "api_routine") }.onFailure { if (it is CancellationException) throw it }
 }

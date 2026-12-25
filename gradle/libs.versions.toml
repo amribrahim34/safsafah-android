@@ -44,8 +44,11 @@ paging = "3.3.2"
 credentials = "1.5.0"
 googleid = "1.1.1"
 media3 = "1.5.1"
+posthog = "4.7.0"
+posthogGradlePlugin = "1.10.2"
 
 [libraries]
+posthog-android = { group = "com.posthog", name = "posthog-android", version.ref = "posthog" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
@@ -111,6 +114,7 @@ androidx-paging-runtime = { group = "androidx.paging", name = "paging-runtime", 
 androidx-paging-compose = { group = "androidx.paging", name = "paging-compose", version.ref = "paging" }
 
 [plugins]
+posthog = { id = "com.posthog.android", version.ref = "posthogGradlePlugin" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 google-devtools-ksp = { id = "com.google.devtools.ksp", version.ref = "googleDevtoolsKsp" }

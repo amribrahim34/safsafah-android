@@ -1,5 +1,6 @@
 package com.example.feature.product.presentation
 
+import com.posthog.android.replay.PostHogMaskModifier.postHogMask
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -94,7 +95,7 @@ fun NotifyWhenAvailableButton(
                     label = { Text(text("البريد الإلكتروني", "Email")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().postHogMask()
                 )
                 OutlinedTextField(
                     value = mobile,
@@ -102,7 +103,7 @@ fun NotifyWhenAvailableButton(
                     label = { Text(text("رقم الموبايل (اختياري)", "Mobile number (optional)")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().postHogMask()
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
                 Button(

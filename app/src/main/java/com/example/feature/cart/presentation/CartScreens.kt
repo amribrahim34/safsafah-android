@@ -1,5 +1,6 @@
 package com.example.feature.cart.presentation
 
+import com.posthog.android.replay.PostHogMaskModifier.postHogMask
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -423,6 +424,7 @@ fun CheckoutScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = 8.dp)
+                                    .postHogMask()
                             )
                         }
 
@@ -509,7 +511,8 @@ fun CheckoutScreen(
                                 "Order #${order.id} · Total ${formatPrice(order.total)}"
                             },
                             fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.postHogMask()
                         )
                     }
                     Spacer(modifier = Modifier.height(32.dp))
@@ -544,7 +547,7 @@ fun CheckoutScreen(
                             shape = RoundedCornerShape(12.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.padding(16.dp).postHogMask()) {
                                 Text(
                                     text = if (isArabic) "ملخص الدفع" else "Payment Summary",
                                     style = MaterialTheme.typography.titleMedium,
@@ -644,7 +647,7 @@ fun CheckoutScreen(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Column(modifier = Modifier.padding(16.dp)) {
+                                Column(modifier = Modifier.padding(16.dp).postHogMask()) {
                                     Text(
                                         text = if (isArabic) "نقاطك: ${points.balance}" else "Your points: ${points.balance}",
                                         fontWeight = FontWeight.Bold,
@@ -687,7 +690,7 @@ fun CheckoutScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(16.dp).postHogMask(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -736,7 +739,8 @@ fun CheckoutScreen(
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("name_input"),
+                                    .testTag("name_input")
+                                    .postHogMask(),
                                 isError = nameError,
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = Primary,
@@ -754,7 +758,8 @@ fun CheckoutScreen(
                                 label = { Text(stringResource(R.string.delivery_address)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("address_input"),
+                                    .testTag("address_input")
+                                    .postHogMask(),
                                 isError = addressError,
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = Primary,
@@ -772,7 +777,8 @@ fun CheckoutScreen(
                                 label = { Text(stringResource(R.string.phone_number)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("phone_input"),
+                                    .testTag("phone_input")
+                                    .postHogMask(),
                                 isError = phoneError,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -785,7 +791,7 @@ fun CheckoutScreen(
                                 value = notes,
                                 onValueChange = { notes = it },
                                 label = { Text(if (isArabic) "ملاحظات للتوصيل (اختياري)" else "Delivery notes (optional)") },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().postHogMask()
                             )
                         }
                     }
@@ -819,7 +825,7 @@ private fun PromoCodeCard(
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(16.dp).postHogMask(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 text = if (isArabic) "كود الخصم" else "Promo code",
                 style = MaterialTheme.typography.titleMedium,

@@ -1,5 +1,6 @@
 package com.example.feature.cart.presentation
 
+import com.example.core.Telemetry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -148,7 +149,10 @@ class CartViewModel(
                 withTimeoutOrNull(2_000) { _uiState.first { productId in it.quantities } }
             }
             _uiState.update { it.copy(addingIds = it.addingIds - productId) }
-            result.exceptionOrNull()?.let { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }
+            result.exceptionOrNull()?.let {
+                if (it is kotlin.coroutines.cancellation.CancellationException) throw it
+                Telemetry.captureError(it, "cart_add")
+            }
             _events.tryEmit(if (result.isSuccess) CartEvent.Added(nameAr, nameEn) else CartEvent.AddFailed)
         }
     }
@@ -175,7 +179,10 @@ class CartViewModel(
                             brandEn = product.brandEn
                         )
                     )
-                }.onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }.isFailure
+                }.onFailure {
+                    if (it is kotlin.coroutines.cancellation.CancellationException) throw it
+                    Telemetry.captureError(it, "cart_add_routine")
+                }.isFailure
             }
             _events.tryEmit(
                 if (failed > 0 && failed == fresh.size) CartEvent.AddFailed

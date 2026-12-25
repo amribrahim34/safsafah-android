@@ -1,5 +1,6 @@
 package com.example.feature.auth.presentation
 
+import com.example.core.Telemetry
 import android.content.Context
 import android.util.Log
 import androidx.credentials.CredentialManager
@@ -44,6 +45,7 @@ suspend fun requestGoogleIdToken(activity: Context): GoogleSignInResult {
             AppLanguage.text("أضيفي حساب جوجل على الجهاز أولاً.", "Add a Google account to this device first.")
         )
     } catch (e: GetCredentialException) {
+        Telemetry.captureError(e, "google_credential")
         Log.w("GoogleSignIn", "${e.type}: ${e.message}")
         GoogleSignInResult.Failed(generic)
     }

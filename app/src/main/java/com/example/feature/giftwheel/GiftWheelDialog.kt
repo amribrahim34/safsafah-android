@@ -1,5 +1,6 @@
 package com.example.feature.giftwheel
 
+import com.posthog.android.replay.PostHogMaskModifier.postHogMask
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
@@ -137,7 +138,7 @@ fun GiftWheelDialog(
                             label = { Text(AppLanguage.text("البريد الإلكتروني", "Email")) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            modifier = Modifier.fillMaxWidth().testTag("wheel_email")
+                            modifier = Modifier.fillMaxWidth().testTag("wheel_email").postHogMask()
                         )
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
@@ -146,7 +147,7 @@ fun GiftWheelDialog(
                             label = { Text(AppLanguage.text("رقم الموبايل (اختياري)", "Mobile (optional)")) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().postHogMask()
                         )
                     }
                     state.error?.let {

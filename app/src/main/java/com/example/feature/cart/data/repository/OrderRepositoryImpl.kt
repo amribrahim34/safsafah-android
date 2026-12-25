@@ -1,5 +1,6 @@
 package com.example.feature.cart.data.repository
 
+import com.example.core.Telemetry
 import com.example.core.session.SessionManager
 import com.example.feature.cart.data.remote.AddCartItemDto
 import com.example.feature.cart.data.remote.GuestOrderRequestDto
@@ -51,23 +52,23 @@ class OrderRepositoryImpl(
                 response.order?.toDomain()
                     ?: throw IllegalStateException("Order could not be created.")
             }
-        }
+        }.onFailure { Telemetry.captureError(it, "checkout") }
 
     override suspend fun applyPromo(code: String, items: List<CartItem>): Result<PromoQuote> = runCatching {
         syncServerCart(items.toLines())
         val cart = orderApi.applyPromoCode(PromoCodeRequestDto(code.trim())).data
         PromoQuote(code = cart.promoCode ?: code.trim(), subtotal = cart.subtotal, discount = cart.discountAmount)
-    }
+    }.onFailure { Telemetry.captureError(it, "promo_apply") }
 
     override suspend fun getAppliedPromo(): Result<String?> = runCatching {
         if (!sessionManager.isLoggedIn) return@runCatching null
         orderApi.getCart().data.promoCode
-    }
+    }.onFailure { Telemetry.captureError(it, "promo_read") }
 
     override suspend fun removePromo(): Result<Unit> = runCatching {
         orderApi.removePromoCode()
         Unit
-    }
+    }.onFailure { Telemetry.captureError(it, "promo_remove") }
 
     private fun List<CartItem>.toLines(): List<Pair<Int, Int>> {
         val lines = mapNotNull { item -> item.productId.toIntOrNull()?.let { it to item.qty } }
@@ -86,10 +87,10 @@ class OrderRepositoryImpl(
     override suspend fun getPoints(): Result<PointsInfo?> = runCatching {
         if (!sessionManager.isLoggedIn) return@runCatching null
         orderApi.getPoints().data.toDomain()
-    }
+    }.onFailure { Telemetry.captureError(it, "points") }
 
     override suspend fun getOrders(): Result<List<Order>> = runCatching {
         if (!sessionManager.isLoggedIn) return@runCatching emptyList()
         orderApi.getOrders().data.map { it.toDomain() }
-    }
+    }.onFailure { Telemetry.captureError(it, "orders") }
 }

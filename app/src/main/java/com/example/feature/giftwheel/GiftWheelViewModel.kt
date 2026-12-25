@@ -1,5 +1,6 @@
 package com.example.feature.giftwheel
 
+import com.example.core.Telemetry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -77,6 +78,7 @@ class GiftWheelViewModel(
                 if (response.data.codeStatus == "used" || response.data.codeStatus == "expired") codeStore.code = null
                 _uiState.update { it.copy(isSubmitting = false, result = response.data, message = response.message) }
             }.onFailure { err ->
+                Telemetry.captureError(err, "gift_wheel")
                 _uiState.update { it.copy(isSubmitting = false, error = err.toUserMessage()) }
             }
         }
