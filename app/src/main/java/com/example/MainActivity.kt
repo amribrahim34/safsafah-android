@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import com.example.core.push.PushLinks
 import com.example.core.push.PushNotifications
+import com.example.feature.onboarding.OnboardingStore
+import com.example.ui.AppRoot
 import com.example.ui.MainScreen
 import com.example.ui.theme.SafsafahTheme
 
@@ -27,11 +29,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         // A tap on a notification starts (or reopens) the app with the link to follow.
         if (savedInstanceState == null) handleNotificationTap(intent)
+        val onboardingStore = OnboardingStore(this)
         setContent {
             SafsafahTheme {
                 val gate by RemoteFlags.gate.collectAsState()
                 if (gate == AppGate.OPEN) {
-                    MainScreen(modifier = Modifier.fillMaxSize())
+                    AppRoot(onboardingStore) { startScreen ->
+                        MainScreen(modifier = Modifier.fillMaxSize(), startScreen = startScreen)
+                    }
                 } else {
                     GateScreen(gate, onRetry = RemoteFlags::refresh)
                 }

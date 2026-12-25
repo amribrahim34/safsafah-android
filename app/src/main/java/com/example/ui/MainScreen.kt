@@ -74,6 +74,7 @@ sealed class Screen {
 @Composable
 fun MainScreen(
     modifier: Modifier = Modifier,
+    startScreen: Screen = Screen.Home,
     productViewModel: ProductViewModel = viewModel(factory = ProductViewModel.Factory),
     cartViewModel: CartViewModel = viewModel(factory = CartViewModel.Factory),
     quizViewModel: QuizViewModel = viewModel(factory = QuizViewModel.Factory),
@@ -94,7 +95,7 @@ fun MainScreen(
     val routineDetail by routineViewModel.detail.collectAsState()
     val isLoggedIn = authState.isLoggedIn
 
-    var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
+    var currentScreen by remember { mutableStateOf(startScreen) }
     var activeProductId by remember { mutableStateOf<String?>(null) }
     // A routine's page opens over the screen it was opened from; back returns there.
     var activeRoutineSlug by remember { mutableStateOf<String?>(null) }
