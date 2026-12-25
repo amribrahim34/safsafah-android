@@ -13,7 +13,7 @@ The Android app for **Safsafah** (صفصافة), a skincare, haircare and beauty
 - **Cart and checkout** — cart drawer, promo codes, loyalty points, cash on delivery.
 - **Accounts** — sign in (including Google), favorites/wishlist.
 - **Skin and hair quiz** and **routines** (add a routine's products to the cart).
-- **Gift wheel**, **collaborator programme**, **WhatsApp chat sheet**.
+- **Gift wheel**, **collaborator programme**.
 - **Push notifications** — registers the FCM token with the backend and opens notification links.
 
 ---

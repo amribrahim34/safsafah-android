@@ -45,10 +45,7 @@ import com.example.feature.routine.presentation.RoutineViewModel
 import com.example.feature.routine.presentation.RoutinesScreen
 import com.example.ui.components.CardActions
 import com.example.ui.components.CartSnapshot
-import com.example.ui.components.ChatLauncher
-import com.example.ui.components.ChatSheet
 import com.example.ui.components.ShareSheet
-import com.example.ui.components.chatAvailable
 import com.example.ui.components.TopToastHost
 import com.example.ui.components.TopToastType
 import com.example.ui.components.rememberTopToastState
@@ -101,9 +98,8 @@ fun MainScreen(
     var activeRoutineSlug by remember { mutableStateOf<String?>(null) }
     // Signing in is a sheet over whatever the shopper is doing; the reason says why it opened.
     var authReason by remember { mutableStateOf<AuthReason?>(null) }
-    // The share sheet (a product's or routine's page) and the chat window open over any screen.
+    // The share sheet (a product's or routine's page) opens over any screen.
     var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
-    var chatOpen by remember { mutableStateOf(false) }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
@@ -335,30 +331,23 @@ fun MainScreen(
                     }
                 },
                 floatingActionButton = {
-                    val settings = productUiState.settings
-                    // Not while ordering or taking the quiz, like the website. Pages with their own
-                    // bar along the bottom lift the button clear of it.
-                    val showChat = currentScreen != Screen.Checkout && currentScreen != Screen.Quiz &&
-                        chatAvailable(settings.whatsApp, settings.facebook)
+                    // Pages with their own bar along the bottom lift the button clear of it.
                     val showWheel = showChrome && wheelState.isAvailable &&
                         (currentScreen == Screen.Home || currentScreen == Screen.Products)
-                    if (showChat || showWheel) {
+                    if (showWheel) {
                         val ownBottomBar = activeProductId != null || activeRoutineSlug != null || currentScreen == Screen.Cart
                         Column(
                             Modifier.padding(bottom = if (ownBottomBar) 80.dp else 0.dp),
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            if (showWheel) {
-                                SmallFloatingActionButton(
-                                    onClick = giftWheelViewModel::open,
-                                    containerColor = PrimaryDark,
-                                    modifier = Modifier.testTag("gift_wheel_button")
-                                ) {
-                                    Text("🎁", fontSize = 24.sp)
-                                }
+                            SmallFloatingActionButton(
+                                onClick = giftWheelViewModel::open,
+                                containerColor = PrimaryDark,
+                                modifier = Modifier.testTag("gift_wheel_button")
+                            ) {
+                                Text("🎁", fontSize = 24.sp)
                             }
-                            if (showChat) ChatLauncher(onClick = { chatOpen = true })
                         }
                     }
                 },
@@ -543,31 +532,6 @@ fun MainScreen(
                 url = target.url,
                 onDismiss = { shareTarget = null },
                 onCopied = { toast.show(AppLanguage.text("تم نسخ الرابط", "Link copied"), TopToastType.Success) }
-            )
-        }
-
-        if (chatOpen) {
-            val settings = productUiState.settings
-            // The link that goes with the message: the product or routine being looked at, or the
-            // website page that matches the current tab.
-            val pageUrl = when {
-                activeProductId != null -> {
-                    val open = productUiState.selectedProduct?.takeIf { it.id == activeProductId }
-                    if (open != null) Site.productUrl(open.slug(isArabic)) else Site.url("")
-                }
-                activeRoutineSlug != null -> Site.routineUrl(activeRoutineSlug.orEmpty())
-                else -> when (currentScreen) {
-                    Screen.Products -> Site.url("catalog")
-                    Screen.Routines -> Site.url("routines")
-                    Screen.Cart -> Site.url("cart")
-                    else -> Site.url("")
-                }
-            }
-            ChatSheet(
-                whatsApp = settings.whatsApp,
-                facebook = settings.facebook,
-                pageUrl = pageUrl,
-                onDismiss = { chatOpen = false }
             )
         }
 
