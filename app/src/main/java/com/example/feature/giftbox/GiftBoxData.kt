@@ -68,7 +68,6 @@ private fun pick(isArabic: Boolean, ar: String?, en: String?): String =
 
 @JsonClass(generateAdapter = true)
 data class BoxMeta(
-    val minLeadDays: Int = 10,
     /** Y-m-d, the soonest day a gift can be asked for. */
     val earliestDate: String = "",
     /** Where to send the transfer for an order shipped to the recipient; null hides that choice. */

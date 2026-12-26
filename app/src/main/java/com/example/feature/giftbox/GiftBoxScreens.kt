@@ -59,8 +59,8 @@ fun GiftBoxesScreen(
         item("intro") {
             Text(
                 AppLanguage.text(
-                    "اختار البوكس واكتب رسالتك، وإحنا نغلفه ونوصله. احجز قبل المناسبة بـ${state.meta.minLeadDays} أيام على الأقل.",
-                    "Pick a box and write your message. We wrap it and deliver it. Order at least ${state.meta.minLeadDays} days before the occasion."
+                    "اختار البوكس واكتب رسالتك، وإحنا نغلفه ونوصله.",
+                    "Pick a box and write your message. We wrap it and deliver it."
                 ),
                 color = TextSecondary
             )
@@ -321,7 +321,7 @@ fun GiftBoxDetailScreen(
                 }
                 if (dateTooEarly || (tried && date.isEmpty())) {
                     Text(
-                        AppLanguage.text("أقرب تاريخ نقدر نوصل قبله هو ${meta.earliestDate}", "The earliest date we can deliver before is ${meta.earliestDate}"),
+                        if (dateTooEarly) AppLanguage.text("التاريخ ده فات، اختار تاريخ من النهارده", "That date has passed. Choose today or later") else required,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
