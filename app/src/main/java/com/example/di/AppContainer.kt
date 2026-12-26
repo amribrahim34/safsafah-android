@@ -9,6 +9,7 @@ import com.example.feature.auth.data.repository.AuthRepositoryImpl
 import com.example.feature.auth.domain.repository.AuthRepository
 import com.example.feature.auth.domain.usecase.GoogleLoginUseCase
 import com.example.feature.giftwheel.WonCodeStore
+import com.example.feature.giftbox.GiftCartStore
 import com.example.feature.auth.domain.usecase.LoginUseCase
 import com.example.feature.auth.domain.usecase.LogoutUseCase
 import com.example.feature.auth.domain.usecase.RegisterUseCase
@@ -80,6 +81,10 @@ class AppContainer(private val context: Context) {
     // --- Gift wheel ---
     val giftWheelApi get() = apiClient.giftWheelApi
     val wonCodeStore: WonCodeStore by lazy { WonCodeStore(context) }
+
+    // --- Gift boxes ---
+    val boxApi get() = apiClient.boxApi
+    val giftCartStore: GiftCartStore by lazy { GiftCartStore(context, apiClient.boxApi) }
 
     // --- Product use cases ---
     val getProductsUseCase: GetProductsUseCase by lazy { GetProductsUseCase(productRepository) }

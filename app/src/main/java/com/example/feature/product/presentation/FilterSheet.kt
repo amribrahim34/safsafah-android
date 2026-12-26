@@ -27,6 +27,27 @@ const val PRICE_CEILING = 5000
 
 private const val COLLAPSED_CHOICES = 12
 
+/** One group of filters, for the quick chips above the catalog. */
+enum class FilterSection { Category, Brand, Price, SkinType, Concern }
+
+private val FilterSection.title: String
+    get() = when (this) {
+        FilterSection.Category -> AppLanguage.text("الفئة", "Category")
+        FilterSection.Brand -> AppLanguage.text("الماركة", "Brand")
+        FilterSection.Price -> AppLanguage.text("السعر", "Price")
+        FilterSection.SkinType -> AppLanguage.text("نوع البشرة أو الشعر", "Skin or hair type")
+        FilterSection.Concern -> AppLanguage.text("مشكلة البشرة أو الشعر", "Skin or hair concern")
+    }
+
+/** The filters with only this group emptied. */
+private fun CatalogFilters.without(section: FilterSection, options: FilterOptions): CatalogFilters = when (section) {
+    FilterSection.Category -> copy(categoryIds = emptySet())
+    FilterSection.Brand -> copy(brandIds = emptySet())
+    FilterSection.Price -> copy(minPrice = null, maxPrice = null)
+    FilterSection.SkinType -> copy(skinTypeIds = emptySet())
+    FilterSection.Concern -> copy(concernIds = emptySet())
+}
+
 private fun <T> Set<T>.toggle(item: T): Set<T> = if (item in this) this - item else this + item
 
 /** Top-level categories with their children under them (the API lists children twice). */
@@ -42,14 +63,15 @@ fun FilterSheet(
     applied: CatalogFilters,
     isLoggedIn: Boolean,
     onApply: (CatalogFilters) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    only: FilterSection? = null
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        FilterSheetContent(options, applied, isLoggedIn, onApply = { onApply(it); onDismiss() }, onDismiss = onDismiss)
+        FilterSheetContent(options, applied, isLoggedIn, onApply = { onApply(it); onDismiss() }, onDismiss = onDismiss, only = only)
     }
 }
 
@@ -60,15 +82,19 @@ fun FilterSheetContent(
     applied: CatalogFilters,
     isLoggedIn: Boolean,
     onApply: (CatalogFilters) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Show just this group, opened; null shows them all. */
+    only: FilterSection? = null
 ) {
     var draft by remember { mutableStateOf(applied) }
     val isArabic = AppLanguage.isArabic
 
-    Column(Modifier.fillMaxHeight(0.92f).testTag("filter_sheet")) {
+    // One short group needs only the height it takes.
+    val height = if (only == null) Modifier.fillMaxHeight(0.92f) else Modifier.heightIn(max = 560.dp)
+    Column(height.testTag("filter_sheet")) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                AppLanguage.text("تصفية المنتجات", "Filter products"),
+                only?.title ?: AppLanguage.text("تصفية المنتجات", "Filter products"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = Ink,
@@ -81,12 +107,12 @@ fun FilterSheetContent(
 
         Column(
             Modifier
-                .weight(1f)
+                .weight(1f, fill = only == null)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
         ) {
             val tree = categoryTree(options.categories)
-            FilterGroup(AppLanguage.text("الفئة", "Category"), draft.categoryIds.size, startOpen = true, tag = "category") {
+            if (only == null || only == FilterSection.Category) FilterGroup(AppLanguage.text("الفئة", "Category"), draft.categoryIds.size, startOpen = true, tag = "category") {
                 tree.forEach { (parent, children) ->
                     key(parent.id) {
                         // Sub-categories stay folded so brand and price are not pushed far down.
@@ -123,7 +149,7 @@ fun FilterSheetContent(
                 }
             }
 
-            FilterGroup(AppLanguage.text("الماركة", "Brand"), draft.brandIds.size, tag = "brand") {
+            if (only == null || only == FilterSection.Brand) FilterGroup(AppLanguage.text("الماركة", "Brand"), draft.brandIds.size, startOpen = only != null, tag = "brand") {
                 var query by rememberSaveable { mutableStateOf("") }
                 OutlinedTextField(
                     value = query,
@@ -144,12 +170,15 @@ fun FilterSheetContent(
             }
 
             val priceSet = draft.minPrice != null || draft.maxPrice != null
-            FilterGroup(AppLanguage.text("السعر", "Price"), if (priceSet) 1 else 0, startOpen = true, tag = "price") {
+            if (only == null || only == FilterSection.Price) FilterGroup(AppLanguage.text("السعر", "Price"), if (priceSet) 1 else 0, startOpen = true, tag = "price") {
                 PriceFields(draft) { min, max -> draft = draft.copy(minPrice = min, maxPrice = max) }
             }
 
-            val offers = listOf(draft.onSale, draft.recommended).count { it }
-            FilterGroup(AppLanguage.text("العروض", "Offers"), offers, startOpen = true, tag = "offers") {
+            val offers = listOf(draft.onSale, draft.recommended, draft.inStock).count { it }
+            if (only == null) FilterGroup(AppLanguage.text("العروض", "Offers"), offers, startOpen = true, tag = "offers") {
+                CheckRow(AppLanguage.text("المتوفر فقط", "In stock only"), draft.inStock) {
+                    draft = draft.copy(inStock = !draft.inStock)
+                }
                 CheckRow(AppLanguage.text("المنتجات المخفضة فقط", "Discounted only"), draft.onSale) {
                     draft = draft.copy(onSale = !draft.onSale)
                 }
@@ -162,31 +191,31 @@ fun FilterSheetContent(
             }
 
             val skin_typeIds = options.skinTypes.map { it.id }.toSet()
-            FilterGroup(AppLanguage.text("نوع البشرة", "Skin type"), draft.skinTypeIds.count { it in skin_typeIds }, tag = "skin_type") {
+            if (only == null || only == FilterSection.SkinType) FilterGroup(AppLanguage.text("نوع البشرة", "Skin type"), draft.skinTypeIds.count { it in skin_typeIds }, startOpen = only != null, tag = "skin_type") {
                 ChoiceChips(options.skinTypes.map { it.id to it.name(isArabic) }, draft.skinTypeIds) {
                     draft = draft.copy(skinTypeIds = draft.skinTypeIds.toggle(it))
                 }
             }
 
             val concernIds = options.skinConcerns.map { it.id }.toSet()
-            FilterGroup(AppLanguage.text("مشاكل البشرة", "Skin concern"), draft.concernIds.count { it in concernIds }, tag = "concern") {
+            if (only == null || only == FilterSection.Concern) FilterGroup(AppLanguage.text("مشاكل البشرة", "Skin concern"), draft.concernIds.count { it in concernIds }, startOpen = only != null, tag = "concern") {
                 ChoiceChips(options.skinConcerns.map { it.id to it.name(isArabic) }, draft.concernIds, collapse = true) {
                     draft = draft.copy(concernIds = draft.concernIds.toggle(it))
                 }
             }
 
             // Server lists; hidden while empty (e.g. an older backend).
-            if (options.hairTypes.isNotEmpty()) {
+            if (options.hairTypes.isNotEmpty() && (only == null || only == FilterSection.SkinType)) {
                 val hair_typeIds = options.hairTypes.map { it.id }.toSet()
-                FilterGroup(AppLanguage.text("نوع الشعر", "Hair type"), draft.skinTypeIds.count { it in hair_typeIds }, tag = "hair_type") {
+                FilterGroup(AppLanguage.text("نوع الشعر", "Hair type"), draft.skinTypeIds.count { it in hair_typeIds }, startOpen = only != null, tag = "hair_type") {
                     ChoiceChips(options.hairTypes.map { it.id to it.name(isArabic) }, draft.skinTypeIds) {
                         draft = draft.copy(skinTypeIds = draft.skinTypeIds.toggle(it))
                     }
                 }
             }
-            if (options.hairConcerns.isNotEmpty()) {
+            if (options.hairConcerns.isNotEmpty() && (only == null || only == FilterSection.Concern)) {
                 val hair_concernIds = options.hairConcerns.map { it.id }.toSet()
-                FilterGroup(AppLanguage.text("مشاكل الشعر", "Hair concern"), draft.concernIds.count { it in hair_concernIds }, tag = "hair_concern") {
+                FilterGroup(AppLanguage.text("مشاكل الشعر", "Hair concern"), draft.concernIds.count { it in hair_concernIds }, startOpen = only != null, tag = "hair_concern") {
                     ChoiceChips(options.hairConcerns.map { it.id to it.name(isArabic) }, draft.concernIds, collapse = true) {
                         draft = draft.copy(concernIds = draft.concernIds.toggle(it))
                     }
@@ -197,10 +226,10 @@ fun FilterSheetContent(
         HorizontalDivider(color = Divider)
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(
-                onClick = { draft = CatalogFilters() },
-                enabled = draft.count > 0,
+                onClick = { draft = if (only == null) CatalogFilters() else draft.without(only, options) },
+                enabled = if (only == null) draft.count > 0 else draft != draft.without(only, options),
                 modifier = Modifier.weight(1f).height(48.dp).testTag("filters_clear")
-            ) { Text(AppLanguage.text("مسح الكل", "Clear all")) }
+            ) { Text(if (only == null) AppLanguage.text("مسح الكل", "Clear all") else AppLanguage.text("مسح", "Clear")) }
             Button(
                 onClick = { onApply(draft) },
                 modifier = Modifier.weight(1.6f).height(48.dp).testTag("filters_apply")

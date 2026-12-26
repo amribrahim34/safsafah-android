@@ -11,6 +11,8 @@ sealed class PushDestination {
     data object Products : PushDestination()
     data object Routines : PushDestination()
     data class Routine(val slug: String) : PushDestination()
+    data object GiftBoxes : PushDestination()
+    data class GiftBox(val slug: String) : PushDestination()
     data object Cart : PushDestination()
     data object Quiz : PushDestination()
     data object Account : PushDestination()
@@ -62,6 +64,8 @@ object PushLinks {
             "routines" -> PushDestination.Routines
             "routine" -> segments.getOrNull(1)?.let { PushDestination.Routine(Uri.decode(it)) }
                 ?: PushDestination.Routines
+            "boxes" -> segments.getOrNull(1)?.let { PushDestination.GiftBox(Uri.decode(it)) }
+                ?: PushDestination.GiftBoxes
             "cart" -> PushDestination.Cart
             "quiz", "beauty-profile", "skin-quiz" -> PushDestination.Quiz
             "account", "profile", "orders" -> PushDestination.Account

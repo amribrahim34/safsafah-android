@@ -72,6 +72,8 @@ object AnalyticsTracker {
     }
 
     fun viewItem(item: Item) = ecommerce("view_item", listOf(item))
+    /** A gift box: several products seen as one page. */
+    fun viewItems(items: List<Item>) = ecommerce("view_item", items)
     fun addToCart(items: List<Item>) = ecommerce("add_to_cart", items)
     fun removeFromCart(items: List<Item>) = ecommerce("remove_from_cart", items)
     fun addToWishlist(item: Item) = ecommerce("add_to_wishlist", listOf(item))

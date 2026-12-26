@@ -56,6 +56,12 @@ class AuthRepositoryImpl(
         authApi.probeGoogle(emptyMap()).code() == 422
     }.getOrDefault(false)
 
+    override suspend fun deleteAccount(): Result<Unit> = runCatching {
+        val response = authApi.deleteAccount()
+        if (!response.isSuccessful) throw retrofit2.HttpException(response)
+        sessionManager.clear()
+    }.onFailure { Telemetry.captureError(it, "delete_account") }
+
     override fun logout() {
         sessionManager.clear()
     }

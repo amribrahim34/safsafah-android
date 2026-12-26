@@ -32,6 +32,11 @@ import com.example.feature.collaborator.CollaboratorScreen
 import com.example.feature.collaborator.CollaboratorViewModel
 import com.example.feature.giftwheel.GiftWheelDialog
 import com.example.feature.giftwheel.GiftWheelViewModel
+import com.example.feature.giftbox.GiftBoxDetailScreen
+import com.example.feature.giftbox.GiftBoxViewModel
+import com.example.feature.giftbox.GiftBoxesScreen
+import com.example.feature.product.presentation.FilterSection
+import com.example.feature.product.presentation.SimilarProducts
 import com.example.feature.product.domain.model.CatalogFilters
 import com.example.feature.product.domain.model.Product
 import com.example.feature.product.presentation.CatalogScreen
@@ -65,6 +70,8 @@ sealed class Screen {
     object Routines : Screen()
     object Cart : Screen()
     object Checkout : Screen()
+    object GiftBoxes : Screen()
+    object Orders : Screen()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,7 +85,8 @@ fun MainScreen(
     collaboratorViewModel: CollaboratorViewModel = viewModel(factory = CollaboratorViewModel.Factory),
     authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory),
     giftWheelViewModel: GiftWheelViewModel = viewModel(factory = GiftWheelViewModel.Factory),
-    routineViewModel: RoutineViewModel = viewModel(factory = RoutineViewModel.Factory)
+    routineViewModel: RoutineViewModel = viewModel(factory = RoutineViewModel.Factory),
+    giftBoxViewModel: GiftBoxViewModel = viewModel(factory = GiftBoxViewModel.Factory)
 ) {
     val context = LocalContext.current
     val isArabic = AppLanguage.isArabic
@@ -90,12 +98,17 @@ fun MainScreen(
     val wheelState by giftWheelViewModel.uiState.collectAsState()
     val routineList by routineViewModel.list.collectAsState()
     val routineDetail by routineViewModel.detail.collectAsState()
+    val giftState by giftBoxViewModel.state.collectAsState()
     val isLoggedIn = authState.isLoggedIn
 
     var currentScreen by remember { mutableStateOf(startScreen) }
     var activeProductId by remember { mutableStateOf<String?>(null) }
     // A routine's page opens over the screen it was opened from; back returns there.
     var activeRoutineSlug by remember { mutableStateOf<String?>(null) }
+    // A gift box opens the same way; the key is set while a box already in the cart is being changed.
+    var activeBoxSlug by remember { mutableStateOf<String?>(null) }
+    var editingGiftKey by remember { mutableStateOf<String?>(null) }
+    var catalogSection by remember { mutableStateOf<FilterSection?>(null) }
     // Signing in is a sheet over whatever the shopper is doing; the reason says why it opened.
     var authReason by remember { mutableStateOf<AuthReason?>(null) }
     // The share sheet (a product's or routine's page) opens over any screen.
@@ -147,20 +160,23 @@ fun MainScreen(
     // Product and routine pages open over the current screen, so they count as screens too.
     val screenName = when {
         activeProductId != null -> "Product"
+        activeBoxSlug != null -> "GiftBox"
         activeRoutineSlug != null -> "Routine"
         else -> currentScreen.javaClass.simpleName
     }
-    val screenKey = activeProductId ?: activeRoutineSlug.orEmpty()
+    val screenKey = activeProductId ?: activeBoxSlug ?: activeRoutineSlug.orEmpty()
     LaunchedEffect(screenName, screenKey) { AnalyticsTracker.screen(screenName, screenKey) }
     val cartOpen = drawerState.targetValue == DrawerValue.Open || screenName == "Cart"
     LaunchedEffect(cartOpen) { if (cartOpen) cartViewModel.viewCart() }
 
     BackHandler(
-        enabled = drawerState.isOpen || activeProductId != null || activeRoutineSlug != null || currentScreen != Screen.Home
+        enabled = drawerState.isOpen || activeProductId != null || activeBoxSlug != null || activeRoutineSlug != null ||
+            currentScreen != Screen.Home
     ) {
         when {
             drawerState.isOpen -> coroutineScope.launch { drawerState.close() }
             activeProductId != null -> activeProductId = null
+            activeBoxSlug != null -> activeBoxSlug = null
             activeRoutineSlug != null -> activeRoutineSlug = null
             else -> currentScreen = Screen.Home
         }
@@ -190,6 +206,7 @@ fun MainScreen(
         cartViewModel.beginCheckout()
         // An open product page covers every screen, so close it first.
         activeProductId = null
+        activeBoxSlug = null
         currentScreen = Screen.Checkout
     }
 
@@ -201,7 +218,14 @@ fun MainScreen(
     fun navigate(screen: Screen) {
         activeProductId = null
         activeRoutineSlug = null
+        activeBoxSlug = null
         currentScreen = screen
+    }
+
+    fun openBox(slug: String, editKey: String? = null) {
+        activeProductId = null
+        editingGiftKey = editKey
+        activeBoxSlug = slug
     }
 
     /** Asks the shopper to sign in, in a sheet over the current screen, saying why. */
@@ -243,6 +267,11 @@ fun MainScreen(
                 navigate(Screen.Routines)
                 openRoutine(destination.slug)
             }
+            PushDestination.GiftBoxes -> navigate(Screen.GiftBoxes)
+            is PushDestination.GiftBox -> {
+                navigate(Screen.GiftBoxes)
+                openBox(destination.slug)
+            }
             PushDestination.Cart -> navigate(Screen.Cart)
             PushDestination.Quiz -> navigate(Screen.Quiz)
             PushDestination.Account -> navigate(Screen.Account)
@@ -256,7 +285,7 @@ fun MainScreen(
         }
     }
 
-    val cartCount = cartUiState.cartItems.sumOf { it.qty }
+    val cartCount = cartUiState.cartItems.sumOf { it.qty } + cartUiState.gifts.size
     val favoriteIds = productUiState.favorites.map { it.id }.toSet()
     val actions = CardActions(
         onOpen = { activeProductId = it.id },
@@ -275,7 +304,7 @@ fun MainScreen(
 
     Localized {
       Box(Modifier.fillMaxSize()) {
-        val showChrome = activeProductId == null && currentScreen != Screen.Checkout
+        val showChrome = activeProductId == null && activeBoxSlug == null && currentScreen != Screen.Checkout
         // A routine's page has its own back row, but keeps the bottom bar.
         val showTopBar = showChrome && activeRoutineSlug == null
 
@@ -304,7 +333,12 @@ fun MainScreen(
                         onCheckout = {
                             startCheckout()
                             coroutineScope.launch { drawerState.close() }
-                        }
+                        },
+                        onEditGift = { line ->
+                            openBox(line.box.slug, line.key)
+                            coroutineScope.launch { drawerState.close() }
+                        },
+                        onRemoveGift = cartViewModel::removeGift
                     )
                 }
             }
@@ -312,17 +346,29 @@ fun MainScreen(
             Scaffold(
                 topBar = {
                     if (showTopBar) {
-                        SafsafahTopBar(
-                            onHome = { navigate(Screen.Home) },
-                            onSearch = {
-                                activeProductId = null
-                                focusSearch = true
-                                currentScreen = Screen.Products
-                            },
-                            onFavorites = { navigate(Screen.Favorites) },
-                            favoriteCount = favoriteIds.size,
-                            scrollBehavior = topBarScroll
-                        )
+                        val home = { navigate(Screen.Home) }
+                        val account = { navigate(Screen.Account) }
+                        when (currentScreen) {
+                            Screen.Home -> SafsafahTopBar(
+                                onHome = home,
+                                onSearch = {
+                                    focusSearch = true
+                                    currentScreen = Screen.Products
+                                },
+                                onFavorites = { navigate(Screen.Favorites) },
+                                favoriteCount = favoriteIds.size,
+                                scrollBehavior = topBarScroll
+                            )
+                            // The catalog has its own search header, and the cart its own title.
+                            Screen.Products, Screen.Cart, Screen.Checkout -> {}
+                            Screen.Routines -> SafsafahTitleBar(AppLanguage.text("الروتينات", "Routines"))
+                            Screen.Account -> SafsafahTitleBar(AppLanguage.text("حسابي", "Account"))
+                            Screen.Favorites -> SafsafahTitleBar(AppLanguage.text("المفضلة", "Favorites"), home)
+                            Screen.Quiz -> SafsafahTitleBar(AppLanguage.text("اختبار البشرة", "Skin quiz"), home)
+                            Screen.GiftBoxes -> SafsafahTitleBar(AppLanguage.text("بوكسات الهدايا", "Gift boxes"), home)
+                            Screen.Orders -> SafsafahTitleBar(AppLanguage.text("طلباتي", "My orders"), account)
+                            Screen.Collaborate -> SafsafahTitleBar(AppLanguage.text("برنامج التعاون", "Collaborate"), account)
+                        }
                     }
                 },
                 bottomBar = {
@@ -351,7 +397,10 @@ fun MainScreen(
                         }
                     }
                 },
-                modifier = modifier.nestedScroll(topBarScroll.nestedScrollConnection)
+                // Only while that header is on screen: hidden, it would still swallow the first swipe.
+                modifier = if (showTopBar && currentScreen == Screen.Home) {
+                    modifier.nestedScroll(topBarScroll.nestedScrollConnection)
+                } else modifier
             ) { paddingValues ->
                 Box(
                     modifier = Modifier
@@ -385,7 +434,8 @@ fun MainScreen(
                             }
                         } else {
                             LaunchedEffect(productId) { AnalyticsTracker.viewItem(product.toAnalyticsItem()) }
-                            ProductDetailsScreen(
+                            // Keyed, so a similar product opens at the top of its page.
+                            key(productId) { ProductDetailsScreen(
                                 product = product,
                                 isArabic = isArabic,
                                 isFavorite = product.id in favoriteIds,
@@ -413,9 +463,40 @@ fun MainScreen(
                                         product.name(isArabic),
                                         Site.productUrl(product.slug(isArabic))
                                     )
+                                },
+                                footer = {
+                                    SimilarProducts(
+                                        productId = product.id,
+                                        load = { id ->
+                                            val container = (context.applicationContext as SafsafahApplication).container
+                                            container.productRepository.getSimilarProducts(id).getOrDefault(emptyList())
+                                        },
+                                        favoriteIds = favoriteIds,
+                                        actions = actions
+                                    )
                                 }
-                            )
+                            ) }
                         }
+                    } else if (activeBoxSlug != null) {
+                        val slug = activeBoxSlug.orEmpty()
+                        val editing = cartUiState.gifts.firstOrNull { it.key == editingGiftKey }
+                        val box = giftState.boxes.firstOrNull { it.slug == slug } ?: editing?.box
+                        LaunchedEffect(box?.id) { box?.let { AnalyticsTracker.viewItems(it.analyticsItems()) } }
+                        GiftBoxDetailScreen(
+                            box = box,
+                            meta = giftState.meta,
+                            isLoading = giftState.isLoading,
+                            editing = editing,
+                            onBack = { activeBoxSlug = null },
+                            onSave = { saved, card ->
+                                if (editing != null) cartViewModel.updateGift(editing.key, card)
+                                else cartViewModel.addGift(saved, card)
+                                activeBoxSlug = null
+                                openCartDrawer()
+                            },
+                            onShare = { shareTarget = ShareTarget(it.name(isArabic), Site.boxUrl(it.slug)) },
+                            onOpenProduct = { activeProductId = it }
+                        )
                     } else if (activeRoutineSlug != null) {
                         val slug = activeRoutineSlug.orEmpty()
                         LaunchedEffect(slug) { routineViewModel.openDetail(slug) }
@@ -447,6 +528,7 @@ fun MainScreen(
                                 onApplyPromo = cartViewModel::applyPromo,
                                 onRemovePromo = cartViewModel::removePromo,
                                 onUsePointsChange = cartViewModel::setUsePoints,
+                                prepayDetails = giftState.meta.prepayDetails,
                                 onSignIn = { requestSignIn(AuthReason.Promo) },
                                 onDone = {
                                     cartViewModel.resetCheckout()
@@ -459,7 +541,27 @@ fun MainScreen(
                                 onShowCatalog = ::openCatalog,
                                 onOpenQuiz = { navigate(Screen.Quiz) },
                                 onOpenRoutines = { navigate(Screen.Routines) },
-                                onRetry = productViewModel::refresh
+                                onRetry = {
+                                    productViewModel.refresh()
+                                    giftBoxViewModel.load()
+                                },
+                                gifts = giftState,
+                                onOpenGifts = { navigate(Screen.GiftBoxes) },
+                                onChooseConcern = {
+                                    openCatalog()
+                                    catalogSection = FilterSection.Concern
+                                }
+                            )
+                            Screen.GiftBoxes -> GiftBoxesScreen(
+                                state = giftState,
+                                onOpen = { openBox(it.slug) },
+                                onRetry = giftBoxViewModel::load
+                            )
+                            Screen.Orders -> OrdersScreen(
+                                load = {
+                                    (context.applicationContext as SafsafahApplication).container.getOrdersUseCase()
+                                },
+                                onShop = { openCatalog() }
                             )
                             Screen.Products -> CatalogScreen(
                                 uiState = productUiState,
@@ -471,7 +573,9 @@ fun MainScreen(
                                 onLoadMore = productViewModel::loadMore,
                                 onRetry = productViewModel::refresh,
                                 focusSearch = focusSearch,
-                                onSearchFocused = { focusSearch = false }
+                                onSearchFocused = { focusSearch = false },
+                                openSection = catalogSection,
+                                onSectionOpened = { catalogSection = null }
                             )
                             Screen.Favorites -> FavoritesScreen(uiState = productUiState, actions = actions)
                             Screen.Quiz -> QuizScreen(
@@ -506,7 +610,16 @@ fun MainScreen(
                                 onLoadPoints = cartViewModel::loadPoints,
                                 onNavigate = ::navigate,
                                 onSignIn = { requestSignIn(AuthReason.General) },
-                                onSignOut = ::signOut
+                                onSignOut = ::signOut,
+                                onDeleteAccount = {
+                                    authViewModel.deleteAccount { error ->
+                                        if (error != null) toast.show(error, TopToastType.Error)
+                                        else {
+                                            signOut()
+                                            toast.show(AppLanguage.text("تم حذف حسابك", "Your account was deleted"), TopToastType.Success)
+                                        }
+                                    }
+                                }
                             )
                             Screen.Cart -> CartDrawerContent(
                                 uiState = cartUiState,
@@ -516,7 +629,9 @@ fun MainScreen(
                                 onDecrementQty = { id, qty -> cartViewModel.decrementQty(id, qty) },
                                 onRemoveItem = { id -> cartViewModel.removeFromCart(id) },
                                 onCheckout = { startCheckout() },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                onEditGift = { openBox(it.box.slug, it.key) },
+                                onRemoveGift = cartViewModel::removeGift
                             )
                         }
                     }

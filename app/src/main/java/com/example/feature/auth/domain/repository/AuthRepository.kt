@@ -20,6 +20,9 @@ interface AuthRepository {
     /** Whether the server has Google sign-in. */
     suspend fun isGoogleSignInAvailable(): Boolean
 
+    /** Deletes the account on the server, then clears the local session. */
+    suspend fun deleteAccount(): Result<Unit>
+
     /** Clears the local session. */
     fun logout()
 }

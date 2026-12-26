@@ -80,6 +80,15 @@ class AuthViewModel(
         _uiState.value = AuthUiState(isGoogleAvailable = _uiState.value.isGoogleAvailable)
     }
 
+    /** [onDone] gets null once the account is gone, or what to tell the shopper if it is not. */
+    fun deleteAccount(onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            logoutUseCase.deleteAccount()
+                .onSuccess { onDone(null) }
+                .onFailure { onDone(it.toUserMessage()) }
+        }
+    }
+
     fun consumeAuthenticatedEvent() {
         _uiState.value = _uiState.value.copy(justAuthenticated = false)
     }

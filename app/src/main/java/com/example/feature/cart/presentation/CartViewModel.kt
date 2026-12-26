@@ -14,6 +14,11 @@ import com.example.feature.cart.domain.model.Order
 import com.example.feature.cart.domain.model.PointsInfo
 import com.example.feature.cart.domain.model.PromoQuote
 import com.example.feature.giftwheel.WonCodeStore
+import com.example.feature.giftbox.BoxCard
+import com.example.feature.giftbox.GiftBox
+import com.example.feature.giftbox.GiftCartStore
+import com.example.feature.giftbox.GiftLine
+import kotlinx.coroutines.flow.combine
 import com.example.core.network.toUserMessage
 import com.example.core.session.SessionManager
 import com.example.feature.cart.domain.model.CartItem
@@ -59,8 +64,16 @@ data class CartUiState(
     val promoNeedsLogin: Boolean = false,
     /** The customer's loyalty points (signed-in only). */
     val points: PointsInfo? = null,
-    val usePoints: Boolean = false
-)
+    val usePoints: Boolean = false,
+    /** Gift boxes in the cart; [subtotal] includes their products, [packaging] their wrapping. */
+    val gifts: List<GiftLine> = emptyList(),
+    val packaging: Double = 0.0
+) {
+    val isEmpty: Boolean get() = cartItems.isEmpty() && gifts.isEmpty()
+    val hasUnavailableGift: Boolean get() = gifts.any { !it.box.available }
+    /** The order goes to the person being given the gift, so it is paid by transfer in advance. */
+    val shipsToRecipient: Boolean get() = gifts.firstOrNull()?.card?.shipsToRecipient == true
+}
 
 /** One-off results of cart actions, shown as a toast by the screen. */
 sealed interface CartEvent {
@@ -79,7 +92,8 @@ class CartViewModel(
     private val clearCartUseCase: ClearCartUseCase,
     private val placeOrderUseCase: PlaceOrderUseCase,
     private val sessionManager: SessionManager,
-    private val wonCodeStore: WonCodeStore
+    private val wonCodeStore: WonCodeStore,
+    private val giftStore: GiftCartStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CartUiState())
@@ -103,15 +117,19 @@ class CartViewModel(
             }
         }
         viewModelScope.launch {
-            getCartUseCase().collectLatest { items ->
-                val subtotal = items.sumOf { it.totalCost() }
+            getCartUseCase().combine(giftStore.lines) { items, gifts -> items to gifts }.collectLatest { (items, gifts) ->
+                val sellable = gifts.filter { it.box.available }
+                val subtotal = items.sumOf { it.totalCost() } + sellable.sumOf { it.box.productsTotal }
+                val packaging = sellable.sumOf { it.box.packagingPrice }
                 // Same rule as the server: over 2000 EGP ships free, else 50 EGP
                 val isFree = subtotal > 2000.0
                 val deliveryFee = if (isFree || subtotal == 0.0) 0.0 else 50.0
-                val total = subtotal + deliveryFee
+                val total = subtotal + packaging + deliveryFee
 
                 _uiState.update { state -> state.copy(
                     cartItems = items,
+                    gifts = gifts,
+                    packaging = packaging,
                     quantities = items.associate { item -> item.productId to item.qty },
                     subtotal = subtotal,
                     deliveryFee = deliveryFee,
@@ -217,20 +235,41 @@ class CartViewModel(
     }
 
     /** The cart was opened. */
-    fun viewCart() = AnalyticsTracker.viewCart(analyticsItems())
+    fun viewCart() {
+        refreshGifts()
+        AnalyticsTracker.viewCart(analyticsItems())
+    }
+
+    fun addGift(box: GiftBox, card: BoxCard) {
+        giftStore.add(box, card)
+        AnalyticsTracker.addToCart(box.analyticsItems())
+    }
+
+    fun updateGift(key: String, card: BoxCard) = giftStore.update(key, card)
+
+    fun removeGift(key: String) {
+        _uiState.value.gifts.firstOrNull { it.key == key }?.let { AnalyticsTracker.removeFromCart(it.box.analyticsItems()) }
+        giftStore.remove(key)
+    }
+
+    private fun refreshGifts() {
+        viewModelScope.launch { giftStore.refresh() }
+    }
 
     /** The last gift wheel code won on this device, to prefill the promo field. */
     fun savedCode(): String = wonCodeStore.code.orEmpty()
 
-    private fun analyticsItems() = _uiState.value.cartItems.map { it.toAnalyticsItem() }
+    private fun analyticsItems() = _uiState.value.cartItems.map { it.toAnalyticsItem() } +
+        _uiState.value.gifts.flatMap { it.box.analyticsItems() }
 
     fun beginCheckout() {
         resetCheckout()
+        refreshGifts()
         loadPoints()
         restorePromo()
         viewModelScope.launch {
             // "Order now" opens checkout while the product is still being added.
-            withTimeoutOrNull(2_000) { _uiState.first { it.addingIds.isEmpty() && it.cartItems.isNotEmpty() } }
+            withTimeoutOrNull(2_000) { _uiState.first { it.addingIds.isEmpty() && !it.isEmpty } }
             AnalyticsTracker.beginCheckout(analyticsItems())
         }
     }
@@ -255,7 +294,7 @@ class CartViewModel(
     fun applyPromo(rawCode: String) {
         val code = rawCode.trim().uppercase()
         val items = _uiState.value.cartItems
-        if (items.isEmpty() || code.isBlank() || _uiState.value.isApplyingPromo) return
+        if (_uiState.value.isEmpty || code.isBlank() || _uiState.value.isApplyingPromo) return
         if (!sessionManager.isLoggedIn) {
             // Same as the website: promo codes need an account (POST cart/promo-code is
             // authenticated). Keep the code and apply it as soon as the shopper signs in.
@@ -269,7 +308,7 @@ class CartViewModel(
     }
 
     private suspend fun quotePromo(code: String, items: List<CartItem>, dropIfRejected: Boolean = false) {
-        placeOrderUseCase.applyPromo(code, items)
+        placeOrderUseCase.applyPromo(code, items, _uiState.value.gifts)
             .onSuccess { quote ->
                 _uiState.update { it.copy(isApplyingPromo = false, promo = quote) }
             }
@@ -291,7 +330,7 @@ class CartViewModel(
     /** Shows a code already on the server cart, so it is not applied unseen and can be removed. */
     private fun restorePromo() {
         val state = _uiState.value
-        if (!sessionManager.isLoggedIn || state.promo != null || state.isApplyingPromo || state.cartItems.isEmpty()) return
+        if (!sessionManager.isLoggedIn || state.promo != null || state.isApplyingPromo || state.isEmpty) return
         _uiState.update { it.copy(isApplyingPromo = true, promoError = null) }
         viewModelScope.launch {
             val code = placeOrderUseCase.appliedPromo().getOrNull()
@@ -322,23 +361,38 @@ class CartViewModel(
     fun checkout(name: String, address: String, phone: String, notes: String? = null) {
         val items = _uiState.value.cartItems
         // A running promo request is rebuilding the server cart; ordering now would double it.
-        if (items.isEmpty() || _uiState.value.isPlacingOrder || _uiState.value.isApplyingPromo) return
+        val gifts = _uiState.value.gifts
+        if (_uiState.value.isEmpty || _uiState.value.isPlacingOrder || _uiState.value.isApplyingPromo) return
+        if (_uiState.value.hasUnavailableGift) {
+            _uiState.update {
+                it.copy(
+                    checkoutError = AppLanguage.text(
+                        "فيه بوكس هدية في السلة خلص. شيليه عشان تكملي الطلب.",
+                        "A gift box in your cart has sold out. Remove it to place your order."
+                    )
+                )
+            }
+            return
+        }
+        val paymentType = if (_uiState.value.shipsToRecipient) "ONLINE" else "CASH_ON_DELIVERY"
 
         val analyticsItems = analyticsItems()
         AnalyticsTracker.addShippingInfo(analyticsItems)
-        AnalyticsTracker.addPaymentInfo("cod", analyticsItems)
+        AnalyticsTracker.addPaymentInfo(if (paymentType == "ONLINE") "transfer" else "cod", analyticsItems)
         _uiState.value = _uiState.value.copy(isPlacingOrder = true, checkoutError = null)
         viewModelScope.launch {
             val usePoints = _uiState.value.usePoints && sessionManager.isLoggedIn
             Tracing.trace(Tracing.CHECKOUT_SUBMIT, succeeded = { it.isSuccess }) {
                 placeOrderUseCase(
-                    CheckoutInfo(name = name, mobile = phone, address = address, notes = notes, usePoints = usePoints),
-                    items
+                    CheckoutInfo(name = name, mobile = phone, address = address, notes = notes, paymentType = paymentType, usePoints = usePoints),
+                    items,
+                    gifts
                 )
             }.onSuccess { order ->
                 AnalyticsTracker.purchase(order.id, order.total, order.shipping, analyticsItems)
                 if (_uiState.value.promo?.code.equals(wonCodeStore.code, ignoreCase = true)) wonCodeStore.code = null
                 clearCartUseCase()
+                giftStore.clear()
                 _uiState.value = _uiState.value.copy(
                     isPlacingOrder = false, checkoutSuccess = true, placedOrder = order, usePoints = false
                 )
@@ -371,7 +425,8 @@ class CartViewModel(
                     clearCartUseCase = application.container.clearCartUseCase,
                     placeOrderUseCase = application.container.placeOrderUseCase,
                     sessionManager = application.container.sessionManager,
-                    wonCodeStore = application.container.wonCodeStore
+                    wonCodeStore = application.container.wonCodeStore,
+                    giftStore = application.container.giftCartStore
                 )
             }
         }

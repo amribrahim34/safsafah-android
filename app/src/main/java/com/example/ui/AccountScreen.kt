@@ -11,6 +11,10 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
@@ -39,10 +43,30 @@ fun AccountScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     points: PointsInfo? = null,
-    onLoadPoints: () -> Unit = {}
+    onLoadPoints: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
     LaunchedEffect(isLoggedIn) { if (isLoggedIn) onLoadPoints() }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(AppLanguage.text("حذف الحساب؟", "Delete your account?")) },
+            text = {
+                Text(AppLanguage.text(
+                    "هيتمسح حسابك وبياناتك ونقاطك، ومش هتقدري ترجعيهم.",
+                    "Your account, data and points will be deleted. This cannot be undone."
+                ))
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; onDeleteAccount() }, modifier = Modifier.testTag("delete_account_confirm")) {
+                    Text(AppLanguage.text("احذفي الحساب", "Delete account"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(AppLanguage.text("إلغاء", "Cancel")) } }
+        )
+    }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("account_screen")) {
         Surface(color = PrimaryLight, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp)) {
@@ -86,6 +110,8 @@ fun AccountScreen(
                 }
             }
         }
+        if (isLoggedIn) Row(AppLanguage.text("طلباتي", "My orders"), rememberVectorPainter(Icons.Default.ShoppingCart)) { onNavigate(Screen.Orders) }
+        Row(AppLanguage.text("بوكسات الهدايا", "Gift boxes"), painterResource(R.drawable.ic_gift)) { onNavigate(Screen.GiftBoxes) }
         Row(AppLanguage.text("المفضلة", "Favorites"), rememberVectorPainter(Icons.Outlined.FavoriteBorder)) { onNavigate(Screen.Favorites) }
         Row(AppLanguage.text("اختبار البشرة", "Skin quiz"), rememberVectorPainter(Icons.Default.Face)) { onNavigate(Screen.Quiz) }
         Row(AppLanguage.text("روتينات العناية", "Care routines"), rememberVectorPainter(Icons.Default.DateRange)) { onNavigate(Screen.Routines) }
@@ -126,7 +152,10 @@ fun AccountScreen(
             LanguageSwitch()
         }
         HorizontalDivider(color = Divider)
-        if (isLoggedIn) Row(AppLanguage.text("تسجيل الخروج", "Log out"), rememberVectorPainter(Icons.Default.ExitToApp), onSignOut)
+        if (isLoggedIn) {
+            Row(AppLanguage.text("تسجيل الخروج", "Log out"), rememberVectorPainter(Icons.Default.ExitToApp), onSignOut)
+            Row(AppLanguage.text("حذف الحساب", "Delete account"), rememberVectorPainter(Icons.Default.Delete)) { confirmDelete = true }
+        }
 
         // The reassurance cards that used to sit at the top of the home page.
         GroupLabel(AppLanguage.text("لماذا صفصافة", "Why Safsafah"))

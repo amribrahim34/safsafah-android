@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
@@ -93,6 +95,21 @@ fun SafsafahTopBar(
     )
 }
 
+/** The plain title bar of the screens that are not the home page or the catalog. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SafsafahTitleBar(title: String, onBack: (() -> Unit)? = null) {
+    TopAppBar(
+        title = { Text(title, fontWeight = FontWeight.ExtraBold, color = Ink) },
+        navigationIcon = {
+            if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.testTag("title_back")) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, AppLanguage.text("رجوع", "Back"), tint = Ink)
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+    )
+}
+
 @Composable
 fun SafsafahBottomBar(current: Screen, cartCount: Int, onSelect: (Screen) -> Unit) {
     NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
@@ -115,6 +132,7 @@ fun SafsafahBottomBar(current: Screen, cartCount: Int, onSelect: (Screen) -> Uni
         }
         tab(Screen.Home, AppLanguage.text("الرئيسية", "Home"), "nav_home_tab") { Icon(Icons.Default.Home, null) }
         tab(Screen.Products, AppLanguage.text("المنتجات", "Catalog"), "nav_products_tab") { Icon(painterResource(R.drawable.ic_grid), null) }
+        tab(Screen.Routines, AppLanguage.text("الروتين", "Routines"), "nav_routines_tab") { Icon(Icons.Default.DateRange, null) }
         tab(Screen.Cart, AppLanguage.text("السلة", "Cart"), "nav_cart_tab") {
             BadgedBox(badge = { if (cartCount > 0) Badge(containerColor = Primary) { Text("$cartCount") } }) {
                 Icon(Icons.Default.ShoppingCart, null)

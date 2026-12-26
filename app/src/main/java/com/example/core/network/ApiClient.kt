@@ -8,6 +8,7 @@ import com.example.feature.auth.data.remote.AuthApi
 import com.example.feature.beautyprofile.data.remote.BeautyProfileApi
 import com.example.feature.cart.data.remote.OrderApi
 import com.example.feature.collaborator.CollaboratorApi
+import com.example.feature.giftbox.BoxApi
 import com.example.feature.giftwheel.GiftWheelApi
 import com.example.feature.product.data.remote.ProductApi
 import com.example.feature.product.data.remote.WishlistApi
@@ -64,4 +65,5 @@ class ApiClient(sessionManager: SessionManager) {
     val deviceApi: DeviceApi = retrofit.create(DeviceApi::class.java)
     val stockAlertApi: StockAlertApi = retrofit.create(StockAlertApi::class.java)
     val routineApi: RoutineApi = retrofit.create(RoutineApi::class.java)
+    val boxApi: BoxApi = retrofit.create(BoxApi::class.java)
 }

@@ -69,7 +69,9 @@ fun ProductDetailsScreen(
     onViewCart: () -> Unit = {},
     onShare: () -> Unit = {},
     signedIn: Boolean = false,
-    onNotifyMe: suspend (email: String?, mobile: String?) -> Int? = { _, _ -> null }
+    onNotifyMe: suspend (email: String?, mobile: String?) -> Int? = { _, _ -> null },
+    /** What sits under the description: related products. */
+    footer: @Composable () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -323,6 +325,8 @@ fun ProductDetailsScreen(
                             }
                         }
                     }
+
+                    footer()
                 }
             }
 

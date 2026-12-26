@@ -25,11 +25,15 @@ interface ProductApi {
         @Query("maxPrice") maxPrice: Double? = null,
         // Sent as 1/null (Laravel's `boolean` rule rejects the strings "true"/"false").
         @Query("recommended") recommended: Int? = null,
-        @Query("sale") sale: Int? = null
+        @Query("sale") sale: Int? = null,
+        @Query("inStock") inStock: Int? = null
     ): PaginatedEnvelope<ProductDto>
 
     @GET("products/{id}")
     suspend fun getProductDetails(@Path("id") id: String): DataEnvelope<ProductDto>
+
+    @GET("products/{id}/similar")
+    suspend fun getSimilarProducts(@Path("id") id: String): DataEnvelope<List<ProductDto>>
 
     // Home page: the curated sections, then the rows the website shows around them.
     @GET("home/sections")

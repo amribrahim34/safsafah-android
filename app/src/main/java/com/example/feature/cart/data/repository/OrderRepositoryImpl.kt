@@ -14,15 +14,30 @@ import com.example.feature.cart.domain.model.Order
 import com.example.feature.cart.domain.model.PointsInfo
 import com.example.feature.cart.domain.model.PromoQuote
 import com.example.feature.cart.domain.repository.OrderRepository
+import com.example.feature.cart.data.remote.OrderBoxDto
+import com.example.feature.cart.data.remote.PromoBoxDto
+import com.example.feature.giftbox.GiftLine
 
 class OrderRepositoryImpl(
     private val orderApi: OrderApi,
     private val sessionManager: SessionManager
 ) : OrderRepository {
 
-    override suspend fun placeOrder(info: CheckoutInfo, items: List<CartItem>): Result<Order> =
+    override suspend fun placeOrder(info: CheckoutInfo, items: List<CartItem>, gifts: List<GiftLine>): Result<Order> =
         runCatching {
             val lines = items.toLines()
+            val boxes = gifts.map { (_, box, card) ->
+                OrderBoxDto(
+                    boxId = box.id,
+                    cardFrom = card.cardFrom,
+                    cardTo = card.cardTo,
+                    cardMessage = card.cardMessage,
+                    neededBy = card.neededBy,
+                    shipsToRecipient = card.shipsToRecipient,
+                    recipientPhone = card.recipientPhone
+                )
+            }.ifEmpty { null }
+            require(lines.isNotEmpty() || boxes != null) { "Your cart is empty." }
 
             if (sessionManager.isLoggedIn) {
                 syncServerCart(lines)
@@ -33,7 +48,8 @@ class OrderRepositoryImpl(
                         customerAddress = info.address,
                         deliveryNotes = info.notes,
                         paymentType = info.paymentType,
-                        usePoints = if (info.usePoints) true else null
+                        usePoints = if (info.usePoints) true else null,
+                        boxes = boxes
                     )
                 ).data.toDomain()
             } else {
@@ -46,7 +62,8 @@ class OrderRepositoryImpl(
                         paymentType = info.paymentType,
                         items = lines.map { (productId, qty) ->
                             OrderItemRequestDto(productId = productId, quantity = qty)
-                        }
+                        }.ifEmpty { null },
+                        boxes = boxes
                     )
                 )
                 response.order?.toDomain()
@@ -54,9 +71,10 @@ class OrderRepositoryImpl(
             }
         }.onFailure { Telemetry.captureError(it, "checkout") }
 
-    override suspend fun applyPromo(code: String, items: List<CartItem>): Result<PromoQuote> = runCatching {
+    override suspend fun applyPromo(code: String, items: List<CartItem>, gifts: List<GiftLine>): Result<PromoQuote> = runCatching {
         syncServerCart(items.toLines())
-        val cart = orderApi.applyPromoCode(PromoCodeRequestDto(code.trim())).data
+        val boxes = gifts.map { PromoBoxDto(it.box.id) }.ifEmpty { null }
+        val cart = orderApi.applyPromoCode(PromoCodeRequestDto(code.trim(), boxes)).data
         PromoQuote(code = cart.promoCode ?: code.trim(), subtotal = cart.subtotal, discount = cart.discountAmount)
     }.onFailure { Telemetry.captureError(it, "promo_apply") }
 
@@ -71,9 +89,7 @@ class OrderRepositoryImpl(
     }.onFailure { Telemetry.captureError(it, "promo_remove") }
 
     private fun List<CartItem>.toLines(): List<Pair<Int, Int>> {
-        val lines = mapNotNull { item -> item.productId.toIntOrNull()?.let { it to item.qty } }
-        require(lines.isNotEmpty()) { "Your cart is empty." }
-        return lines
+        return mapNotNull { item -> item.productId.toIntOrNull()?.let { it to item.qty } }
     }
 
     /** Makes the server cart equal the local one. Adding on top would double quantities on a retry. */

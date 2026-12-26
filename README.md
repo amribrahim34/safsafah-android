@@ -6,12 +6,13 @@ The Android app for **Safsafah** (صفصافة), a skincare, haircare and beauty
 
 ## Features
 
-- **Home** — the website's sections as swipeable rows.
-- **Catalog** — search, full filters (skin and hair types and concerns listed separately), recommended highlight.
-- **Product page** — image and video gallery, share.
+- **Home** — offer carousel, shortcuts, shop by skin type or concern, then the website's sections as swipeable rows.
+- **Catalog** — search, one-tap filter chips and full filters (skin and hair types and concerns listed separately), in stock only, recommended highlight.
+- **Product page** — image and video gallery, share, similar products.
 - **Notify me when available** — on a sold-out product; one tap when signed in, email for guests.
 - **Cart and checkout** — cart drawer, promo codes, loyalty points, cash on delivery.
-- **Accounts** — sign in (including Google), favorites/wishlist.
+- **Gift boxes** — pick a box, write its card, choose the date and where it goes; ordered with the rest of the cart.
+- **Accounts** — sign in (including Google), favorites/wishlist, my orders, delete account.
 - **Skin and hair quiz** and **routines** (add a routine's products to the cart).
 - **Gift wheel**, **collaborator programme**.
 - **Push notifications** — registers the FCM token with the backend and opens notification links.

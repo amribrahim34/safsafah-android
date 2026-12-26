@@ -13,7 +13,8 @@ data class ProductQuery(
     val minPrice: Double? = null,
     val maxPrice: Double? = null,
     val recommended: Boolean = false,
-    val onSale: Boolean = false
+    val onSale: Boolean = false,
+    val inStock: Boolean = false
 )
 
 /** What the shopper picked in the filter sheet; ids are the backend's. */
@@ -25,11 +26,12 @@ data class CatalogFilters(
     val minPrice: Int? = null,
     val maxPrice: Int? = null,
     val onSale: Boolean = false,
-    val recommended: Boolean = false
+    val recommended: Boolean = false,
+    val inStock: Boolean = false
 ) {
     val count: Int
         get() = categoryIds.size + brandIds.size + skinTypeIds.size + concernIds.size +
-            listOf(minPrice != null || maxPrice != null, onSale, recommended).count { it }
+            listOf(minPrice != null || maxPrice != null, onSale, recommended, inStock).count { it }
 
     fun toQuery(page: Int, limit: Int, search: String?) = ProductQuery(
         page = page,
@@ -42,7 +44,8 @@ data class CatalogFilters(
         minPrice = minPrice?.toDouble(),
         maxPrice = maxPrice?.toDouble(),
         recommended = recommended,
-        onSale = onSale
+        onSale = onSale,
+        inStock = inStock
     )
 }
 

@@ -15,6 +15,8 @@ interface ProductRepository {
     suspend fun getProducts(query: ProductQuery): Result<ProductPage>
 
     suspend fun getProductDetails(id: String): Result<Product>
+    /** Products close to this one, for the bottom of its page. */
+    suspend fun getSimilarProducts(id: String): Result<List<Product>> = Result.success(emptyList())
     suspend fun getHomeSections(): Result<List<HomeSection>>
     suspend fun getNewArrivals(): Result<List<Product>>
     suspend fun getBestSellers(): Result<List<Product>>

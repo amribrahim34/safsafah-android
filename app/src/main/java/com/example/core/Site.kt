@@ -20,4 +20,7 @@ object Site {
 
     /** The address of a routine's page on the website, in the app's language. */
     fun routineUrl(slug: String): String = url("routine/$slug")
+
+    /** The address of a gift box's page on the website, in the app's language. */
+    fun boxUrl(slug: String): String = url("boxes/$slug")
 }

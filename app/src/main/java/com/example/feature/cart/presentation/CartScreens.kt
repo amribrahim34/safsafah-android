@@ -34,6 +34,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.formatPrice
 import com.example.feature.cart.domain.model.CartItem
+import com.example.feature.giftbox.GiftLine
 import com.example.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,7 +47,9 @@ fun CartDrawerContent(
     onDecrementQty: (String, Int) -> Unit,
     onRemoveItem: (String) -> Unit,
     onCheckout: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEditGift: (GiftLine) -> Unit = {},
+    onRemoveGift: (String) -> Unit = {}
 ) {
     Box(
         modifier = modifier
@@ -88,7 +91,7 @@ fun CartDrawerContent(
 
             Divider(color = MaterialTheme.colorScheme.surfaceVariant)
 
-            if (uiState.cartItems.isEmpty()) {
+            if (uiState.isEmpty) {
                 // Empty state
                 Box(
                     modifier = Modifier
@@ -166,6 +169,9 @@ fun CartDrawerContent(
                     contentPadding = PaddingValues(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    items(uiState.gifts, key = { "gift_" + it.key }) { line ->
+                        GiftCartRow(line, onEdit = { onEditGift(line) }, onRemove = { onRemoveGift(line.key) })
+                    }
                     items(uiState.cartItems, key = { it.productId }) { item ->
                         CartItemRow(
                             item = item,
@@ -187,7 +193,7 @@ fun CartDrawerContent(
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.subtotal) + " " + formatPrice(subtotal) + "  ·  " +
+                        text = stringResource(R.string.subtotal) + " " + formatPrice(subtotal + uiState.packaging) + "  ·  " +
                             stringResource(R.string.delivery_fee) + " " +
                             if (uiState.isFreeDelivery) stringResource(R.string.free) else formatPrice(uiState.deliveryFee),
                         style = MaterialTheme.typography.bodySmall,
@@ -220,12 +226,56 @@ fun CartDrawerContent(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = if (isArabic) "إتمام الشراء (الدفع عند الاستلام)" else "Checkout (Cash on Delivery)",
+                            text = when {
+                                uiState.shipsToRecipient -> if (isArabic) "إتمام الشراء" else "Checkout"
+                                isArabic -> "إتمام الشراء (الدفع عند الاستلام)"
+                                else -> "Checkout (Cash on Delivery)"
+                            },
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** A gift box in the cart: its card can be changed, or the whole box removed. */
+@Composable
+private fun GiftCartRow(line: GiftLine, onEdit: () -> Unit, onRemove: () -> Unit) {
+    val isArabic = com.example.core.AppLanguage.isArabic
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag("cart_gift_${line.box.id}"),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = PrimaryLight)
+    ) {
+        Column(Modifier.padding(12.dp).postHogMask()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(line.box.name(isArabic), Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, color = Ink)
+                Text(formatPrice(line.box.price), fontWeight = FontWeight.Bold, color = Primary)
+            }
+            Text(
+                line.box.items.joinToString(if (isArabic) "، " else ", ") { it.product.name(isArabic) },
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                if (isArabic) "إلى: ${line.card.cardTo} · قبل ${line.card.neededBy}" else "To: ${line.card.cardTo} · before ${line.card.neededBy}",
+                style = MaterialTheme.typography.labelMedium
+            )
+            if (!line.box.available) {
+                Text(
+                    if (isArabic) "فيه منتج في البوكس ده خلص. شيليه عشان تكملي الطلب." else "A product in this box has sold out. Remove the box to place your order.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Row {
+                TextButton(onClick = onEdit) { Text(if (isArabic) "تعديل الكارت" else "Edit card", fontWeight = FontWeight.Bold) }
+                TextButton(onClick = onRemove) { Text(if (isArabic) "إزالة البوكس" else "Remove box", color = TextSecondary) }
             }
         }
     }
@@ -370,7 +420,9 @@ fun CheckoutScreen(
     modifier: Modifier = Modifier,
     onSignIn: () -> Unit = {},
     onUsePointsChange: (Boolean) -> Unit = {},
-    onRemovePromo: () -> Unit = {}
+    onRemovePromo: () -> Unit = {},
+    /** Where to send the transfer when a gift goes to the recipient. */
+    prepayDetails: String? = null
 ) {
     var name by remember { mutableStateOf(initialName) }
     var address by remember { mutableStateOf("") }
@@ -378,7 +430,8 @@ fun CheckoutScreen(
     var notes by remember { mutableStateOf("") }
     var code by remember { mutableStateOf(initialCode) }
     val promo = uiState.promo
-    val shownSubtotal = promo?.subtotal ?: uiState.subtotal
+    // The server's subtotal is before product discounts, so it is never below the app's own.
+    val shownSubtotal = promo?.subtotal?.coerceAtLeast(uiState.subtotal) ?: uiState.subtotal
     val freeShipping = shownSubtotal > 2000.0
     val shipping = if (freeShipping) 0.0 else 50.0
     // Loyalty points go towards the products after any promo code, never the shipping.
@@ -386,7 +439,7 @@ fun CheckoutScreen(
     val redeemablePoints = points?.redeemableFor(shownSubtotal - (promo?.discount ?: 0.0)) ?: 0
     val pointsApplied = uiState.usePoints && redeemablePoints > 0
     val pointsDiscount = if (pointsApplied) points!!.discountFor(redeemablePoints) else 0.0
-    val shownTotal = shownSubtotal - (promo?.discount ?: 0.0) - pointsDiscount + shipping
+    val shownTotal = shownSubtotal + uiState.packaging - (promo?.discount ?: 0.0) - pointsDiscount + shipping
     var nameError by remember { mutableStateOf(false) }
     var addressError by remember { mutableStateOf(false) }
     var phoneError by remember { mutableStateOf(false) }
@@ -561,7 +614,7 @@ fun CheckoutScreen(
                                 ) {
                                     Text(stringResource(R.string.subtotal), color = TextSecondary)
                                     Text(
-                                        text = formatPrice(shownSubtotal),
+                                        text = formatPrice(shownSubtotal + uiState.packaging),
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -682,7 +735,25 @@ fun CheckoutScreen(
                         }
                     }
 
-                    item {
+                    if (uiState.shipsToRecipient) item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = PrimaryLight),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(Modifier.padding(16.dp).postHogMask()) {
+                                Text(if (isArabic) "الدفع بتحويل مقدم" else "Payment by transfer, in advance", fontWeight = FontWeight.Bold, color = Primary)
+                                Text(
+                                    if (isArabic) "البوكس رايح على عنوانها، فمفيش دفع عند الاستلام. حوّلي الإجمالي على البيانات دي، وهنأكد الطلب لما التحويل يوصل."
+                                    else "The box is going to their address, so there is no cash on delivery. Transfer the total to these details and we confirm the order when it arrives.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                prepayDetails?.let { Text(it, fontWeight = FontWeight.Bold) }
+                            }
+                        }
+                    }
+
+                    if (!uiState.shipsToRecipient) item {
                         // Payment method info
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -755,7 +826,12 @@ fun CheckoutScreen(
                                     address = it
                                     addressError = it.isEmpty()
                                 },
-                                label = { Text(stringResource(R.string.delivery_address)) },
+                                label = {
+                                    Text(
+                                        if (uiState.shipsToRecipient) (if (isArabic) "عنوان توصيل الهدية" else "Where to deliver the gift")
+                                        else stringResource(R.string.delivery_address)
+                                    )
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("address_input")

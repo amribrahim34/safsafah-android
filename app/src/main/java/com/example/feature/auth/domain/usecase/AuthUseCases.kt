@@ -19,6 +19,8 @@ class RegisterUseCase(private val repository: AuthRepository) {
 
 class LogoutUseCase(private val repository: AuthRepository) {
     operator fun invoke() = repository.logout()
+
+    suspend fun deleteAccount(): Result<Unit> = repository.deleteAccount()
 }
 
 class GoogleLoginUseCase(private val repository: AuthRepository) {

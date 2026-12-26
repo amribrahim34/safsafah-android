@@ -42,7 +42,8 @@ class ProductRepositoryImpl(
             minPrice = query.minPrice,
             maxPrice = query.maxPrice,
             recommended = if (query.recommended) 1 else null,
-            sale = if (query.onSale) 1 else null
+            sale = if (query.onSale) 1 else null,
+            inStock = if (query.inStock) 1 else null
         )
         ProductPage(
             // Mapping strips HTML from every description: keep it off the main thread.
@@ -57,6 +58,11 @@ class ProductRepositoryImpl(
         val dto = productApi.getProductDetails(id).data
         withContext(Dispatchers.Default) { dto.toDomain() }
     }.onFailure { Telemetry.captureError(it, "api_getProductDetails") }
+
+    override suspend fun getSimilarProducts(id: String): Result<List<Product>> = runCatching {
+        val dtos = productApi.getSimilarProducts(id).data
+        withContext(Dispatchers.Default) { dtos.map { it.toDomain() } }
+    }.onFailure { Telemetry.captureError(it, "api_getSimilarProducts") }
 
     override suspend fun getHomeSections(): Result<List<HomeSection>> = runCatching {
         val dtos = productApi.getHomeSections().data

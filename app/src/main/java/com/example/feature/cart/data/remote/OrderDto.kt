@@ -21,8 +21,25 @@ data class GuestOrderRequestDto(
     val customerAddress: String,
     val deliveryNotes: String? = null,
     val paymentType: String = "CASH_ON_DELIVERY",
-    val items: List<OrderItemRequestDto>
+    /** Left out (null) when the order is gift boxes only. */
+    val items: List<OrderItemRequestDto>? = null,
+    val boxes: List<OrderBoxDto>? = null
 )
+
+/** A gift box in an order: which one, and what its card says. The server prices it. */
+@JsonClass(generateAdapter = true)
+data class OrderBoxDto(
+    val boxId: Int,
+    val cardFrom: String,
+    val cardTo: String,
+    val cardMessage: String,
+    val neededBy: String,
+    val shipsToRecipient: Boolean = false,
+    val recipientPhone: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class PromoBoxDto(val boxId: Int)
 
 @JsonClass(generateAdapter = true)
 data class StoreOrderRequestDto(
@@ -32,11 +49,12 @@ data class StoreOrderRequestDto(
     val deliveryNotes: String? = null,
     val paymentType: String = "CASH_ON_DELIVERY",
     /** Spend as many loyalty points as the order allows. Left out (null) when not used. */
-    val usePoints: Boolean? = null
+    val usePoints: Boolean? = null,
+    val boxes: List<OrderBoxDto>? = null
 )
 
 @JsonClass(generateAdapter = true)
-data class PromoCodeRequestDto(val code: String)
+data class PromoCodeRequestDto(val code: String, val boxes: List<PromoBoxDto>? = null)
 
 @JsonClass(generateAdapter = true)
 data class AddCartItemDto(

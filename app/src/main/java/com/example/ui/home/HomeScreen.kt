@@ -11,10 +11,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -37,40 +45,37 @@ import com.example.core.AppLanguage
 import com.example.feature.product.domain.model.Brand
 import com.example.feature.product.domain.model.CatalogFilters
 import com.example.feature.product.domain.model.Category
+import com.example.feature.product.domain.model.FilterOption
+import com.example.feature.giftbox.GiftBoxState
+import com.example.feature.giftbox.isChristmasSeason
 import com.example.feature.product.domain.model.Product
 import com.example.feature.product.presentation.ProductUiState
 import com.example.ui.components.CardActions
 import com.example.ui.components.ProductCard
 import com.example.ui.theme.*
 
-/** What the home page is made of, top to bottom: the website's order. */
+/** What the home page is made of below its shortcuts, top to bottom. */
 private sealed interface Block {
     /** A curated row from the backend, found by its key. */
     data class Section(val key: String) : Block
     object NewArrivals : Block
-    object QuizBanner : Block
     object Categories : Block
-    object ConcernsBanner : Block
     object Brands : Block
-    object RoutineBanner : Block
     object BestSellers : Block
 }
 
 private val Layout: List<Block> = listOf(
+    Block.Categories,
     Block.Section("winterMoisturizers"),
     Block.NewArrivals,
-    Block.QuizBanner,
-    Block.Categories,
     Block.Section("sunscreen"),
     Block.Section("anua"),
-    Block.ConcernsBanner,
     Block.Section("facialCleansers"),
     Block.Section("toners"),
     Block.Section("serumsAmpoules"),
     Block.Brands,
     Block.Section("hairTreatments"),
     Block.Section("advancedClinicals"),
-    Block.RoutineBanner,
     Block.Section("eyeCare"),
     Block.Section("acneCare"),
     Block.Section("skincareSets"),
@@ -78,7 +83,10 @@ private val Layout: List<Block> = listOf(
     Block.BestSellers
 )
 
-/** The website's home page, laid out for a phone: every product section is a swipeable row. */
+/** One picture in the carousel at the top of the home page. */
+private class Promo(@DrawableRes val image: Int, val description: String, val tag: String, val onClick: () -> Unit)
+
+/** The home page: offers to swipe, shortcuts, then every product section as a row. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -88,7 +96,10 @@ fun HomeScreen(
     onOpenQuiz: () -> Unit,
     onOpenRoutines: () -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    gifts: GiftBoxState = GiftBoxState(isLoading = false),
+    onOpenGifts: () -> Unit = {},
+    onChooseConcern: () -> Unit = {}
 ) {
     val favoriteIds = uiState.favorites.map { it.id }.toSet()
     val isArabic = AppLanguage.isArabic
@@ -112,6 +123,38 @@ fun HomeScreen(
     fun LazyListScope.section(key: String) {
         val section = sections[key] ?: return
         productRow(key, section.title(isArabic), section.products, section.filters)
+    }
+
+    // Gifts are mentioned only while a box is on sale.
+    val hasGifts = gifts.boxes.isNotEmpty()
+    val christmas = isChristmasSeason(gifts.meta.earliestDate)
+    val giftPromo = Promo(
+        when {
+            christmas -> if (isArabic) R.drawable.promo_gift_christmas_ar else R.drawable.promo_gift_christmas_en
+            else -> if (isArabic) R.drawable.promo_gift_ar else R.drawable.promo_gift_en
+        },
+        AppLanguage.text("بوكسات الهدايا", "Gift boxes"), "home_gift_banner", onOpenGifts
+    )
+    val routinePromo = Promo(
+        R.drawable.promo_routine,
+        AppLanguage.text("روتينك الكامل في 3 خطوات، شوفي الروتينات", "Your complete routine in 3 steps"),
+        "home_routine_banner", onOpenRoutines
+    )
+    val promos = buildList {
+        // While an order can still make Christmas, gifts lead.
+        if (hasGifts && christmas) add(giftPromo)
+        add(routinePromo)
+        if (hasGifts && !christmas) add(giftPromo)
+        add(Promo(
+            R.drawable.promo_quiz,
+            AppLanguage.text("اعرفي المنتجات المناسبة لبشرتك، ابدئي الاختبار", "Find the right products for your skin, take the quiz"),
+            "home_quiz_banner", onOpenQuiz
+        ))
+        add(Promo(
+            R.drawable.promo_concerns,
+            AppLanguage.text("بشرتكِ فيها مشكلة؟ اكتشفي حل مشكلتكِ", "Have a skin concern? Find your solution"),
+            "home_concern_banner", onChooseConcern
+        ))
     }
 
     PullToRefreshBox(
@@ -138,20 +181,41 @@ fun HomeScreen(
                 }
             }
 
+            item("promos", contentType = "promos") { PromoCarousel(promos) }
+            item("shortcuts", contentType = "shortcuts") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
+                    if (hasGifts) {
+                        Shortcut(AppLanguage.text("الهدايا", "Gifts"), painterResource(R.drawable.ic_gift), "home_gifts", onOpenGifts)
+                    }
+                    Shortcut(AppLanguage.text("الروتينات", "Routines"), rememberVectorPainter(Icons.Default.DateRange), "home_routines", onOpenRoutines)
+                    Shortcut(AppLanguage.text("اختبار البشرة", "Skin quiz"), rememberVectorPainter(Icons.Default.Face), "home_quiz", onOpenQuiz)
+                    Shortcut(AppLanguage.text("العروض", "Offers"), rememberVectorPainter(Icons.Default.Star), "home_offers") {
+                        onShowCatalog(CatalogFilters(onSale = true))
+                    }
+                }
+            }
+            val skinTypes = uiState.options.skinTypes
+            val concerns = uiState.options.skinConcerns
+            if (skinTypes.isNotEmpty() || concerns.isNotEmpty()) {
+                item("for_your_skin", contentType = "filters") {
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        SectionHeader(
+                            AppLanguage.text("اختاري على حسب بشرتك", "Shop for your skin"),
+                            AppLanguage.text("كل المشاكل", "All concerns"),
+                            onChooseConcern
+                        )
+                        ChipRow(skinTypes) { onShowCatalog(CatalogFilters(skinTypeIds = setOf(it.id))) }
+                        ChipRow(concerns) { onShowCatalog(CatalogFilters(concernIds = setOf(it.id))) }
+                    }
+                }
+            }
+
             Layout.forEach { block ->
                 when (block) {
                     is Block.Section -> section(block.key)
                     Block.NewArrivals -> productRow(
                         "new", AppLanguage.text("وصل حديثًا", "New arrivals"), uiState.newArrivals, CatalogFilters()
                     )
-                    Block.QuizBanner -> item("banner_quiz") {
-                        Banner(
-                            R.drawable.banner_quiz,
-                            AppLanguage.text("اعرفي المنتجات المناسبة لبشرتك، ابدئي الاختبار", "Find the right products for your skin, take the quiz"),
-                            Modifier.testTag("home_quiz_banner"),
-                            onOpenQuiz
-                        )
-                    }
                     Block.Categories -> if (uiState.homeCategories.isNotEmpty()) {
                         item("categories", contentType = "categories") {
                             Column(Modifier.padding(bottom = 8.dp)) {
@@ -164,12 +228,6 @@ fun HomeScreen(
                             }
                         }
                     }
-                    Block.ConcernsBanner -> item("banner_concerns") {
-                        Banner(
-                            R.drawable.banner_concerns,
-                            AppLanguage.text("بشرتكِ فيها مشكلة؟ اكتشفي حل مشكلتكِ", "Have a skin concern? Find your solution")
-                        ) { onShowCatalog(CatalogFilters()) }
-                    }
                     Block.Brands -> if (uiState.homeBrands.isNotEmpty()) {
                         item("brands", contentType = "brands") {
                             Column(Modifier.padding(bottom = 8.dp)) {
@@ -179,14 +237,6 @@ fun HomeScreen(
                                 BrandCarousel(uiState.homeBrands) { onShowCatalog(CatalogFilters(brandIds = setOf(it.id))) }
                             }
                         }
-                    }
-                    Block.RoutineBanner -> item("banner_routine") {
-                        Banner(
-                            R.drawable.banner_routine,
-                            AppLanguage.text("روتينك الكامل في 3 خطوات، شوفي الروتينات", "Your complete routine in 3 steps"),
-                            Modifier.testTag("home_routine_banner"),
-                            onOpenRoutines
-                        )
                     }
                     Block.BestSellers -> {
                         extras.forEach { productRow(it.key, it.title(isArabic), it.products, it.filters) }
@@ -200,21 +250,76 @@ fun HomeScreen(
     }
 }
 
+/** Offers side by side, the next one peeking in, with a dot for each. */
 @Composable
-private fun Banner(@DrawableRes image: Int, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    // Coil decodes these large pictures off the main thread; painterResource would stall the scroll.
-    AsyncImage(
-        model = image,
-        contentDescription = description,
-        contentScale = ContentScale.FillWidth,
-        // The art is 1080x1935; fixing the ratio stops the page jumping while it decodes.
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .aspectRatio(1080f / 1935f)
-            .clickable(onClick = onClick)
-    )
+private fun PromoCarousel(promos: List<Promo>) {
+    val pager = rememberPagerState(pageCount = { promos.size })
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        HorizontalPager(
+            state = pager,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            pageSpacing = 10.dp,
+            modifier = Modifier.padding(top = 8.dp)
+        ) { page ->
+            val promo = promos.getOrNull(page) ?: return@HorizontalPager
+            // Coil decodes off the main thread; the art is 1376x768, so the ratio is fixed up front.
+            AsyncImage(
+                model = promo.image,
+                contentDescription = promo.description,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1376f / 768f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable(onClick = promo.onClick)
+                    .testTag(promo.tag)
+            )
+        }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(promos.size) { index ->
+                Box(
+                    Modifier
+                        .height(6.dp)
+                        .width(if (index == pager.currentPage) 18.dp else 6.dp)
+                        .clip(CircleShape)
+                        .background(if (index == pager.currentPage) Primary else Divider)
+                )
+            }
+        }
+    }
+}
+
+/** A round button with its name underneath. */
+@Composable
+private fun RowScope.Shortcut(label: String, icon: Painter, tag: String, onClick: () -> Unit) {
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 6.dp).testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.size(56.dp).clip(CircleShape).background(PrimaryLight), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Primary, modifier = Modifier.size(26.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center, maxLines = 1)
+    }
+}
+
+/** Skin types or concerns, one tap to the matching products. */
+@Composable
+private fun ChipRow(choices: List<FilterOption>, onSelect: (FilterOption) -> Unit) {
+    if (choices.isEmpty()) return
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(choices, key = { it.id }) { choice ->
+            SuggestionChip(
+                onClick = { onSelect(choice) },
+                label = { Text(choice.name(AppLanguage.isArabic)) },
+                shape = RoundedCornerShape(20.dp)
+            )
+        }
+    }
 }
 
 @Composable
@@ -245,7 +350,7 @@ private fun ProductSection(
     onViewAll: () -> Unit
 ) {
     ProductListViewed("home_$listId", products, title)
-    Column(Modifier.fillMaxWidth().background(SectionBg).padding(bottom = 16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
         SectionHeader(title, AppLanguage.text("المزيد", "View all"), onViewAll)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),

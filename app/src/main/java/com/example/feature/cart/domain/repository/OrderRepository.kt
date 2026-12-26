@@ -5,6 +5,7 @@ import com.example.feature.cart.domain.model.CheckoutInfo
 import com.example.feature.cart.domain.model.Order
 import com.example.feature.cart.domain.model.PointsInfo
 import com.example.feature.cart.domain.model.PromoQuote
+import com.example.feature.giftbox.GiftLine
 
 interface OrderRepository {
     /**
@@ -12,10 +13,10 @@ interface OrderRepository {
      * the server cart and a regular order is created; otherwise a guest order with
      * inline items is submitted.
      */
-    suspend fun placeOrder(info: CheckoutInfo, items: List<CartItem>): Result<Order>
+    suspend fun placeOrder(info: CheckoutInfo, items: List<CartItem>, gifts: List<GiftLine> = emptyList()): Result<Order>
 
     /** Checks a promo code against the cart and keeps it for the next order. Signed-in users only. */
-    suspend fun applyPromo(code: String, items: List<CartItem>): Result<PromoQuote>
+    suspend fun applyPromo(code: String, items: List<CartItem>, gifts: List<GiftLine> = emptyList()): Result<PromoQuote>
 
     /** The code still on the server cart (applied here earlier or on the website); null if none. */
     suspend fun getAppliedPromo(): Result<String?>
