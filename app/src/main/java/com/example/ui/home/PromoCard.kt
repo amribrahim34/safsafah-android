@@ -6,8 +6,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -39,7 +37,7 @@ internal sealed interface PromoArt {
     data object SkinTypes : PromoArt
 }
 
-/** One banner in the carousel at the top of the home page. */
+/** One banner on the home page. */
 internal class Promo(
     val title: String,
     val subtitle: String,
@@ -51,40 +49,14 @@ internal class Promo(
     val onClick: () -> Unit
 )
 
-/** Tall banners made for a phone, the next one peeking in, with a dot for each. */
+/** A tall banner made for a phone: headline, one line of detail, the picture, then a full-width button under the thumb. */
 @Composable
-internal fun PromoCarousel(promos: List<Promo>) {
-    val pager = rememberPagerState(pageCount = { promos.size })
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        HorizontalPager(
-            state = pager,
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            pageSpacing = 10.dp,
-            modifier = Modifier.padding(top = 8.dp)
-        ) { page ->
-            promos.getOrNull(page)?.let { PromoCard(it) }
-        }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(promos.size) { index ->
-                Box(
-                    Modifier
-                        .height(6.dp)
-                        .width(if (index == pager.currentPage) 18.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(if (index == pager.currentPage) Primary else Divider)
-                )
-            }
-        }
-    }
-}
-
-/** Headline, one line of detail, the picture, then a full-width button under the thumb. */
-@Composable
-private fun PromoCard(promo: Promo) {
+internal fun PromoCard(promo: Promo) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(440.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .height(456.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(promo.background)
             .clickable(onClickLabel = promo.button, onClick = promo.onClick)

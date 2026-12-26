@@ -91,8 +91,8 @@ data class ProductDto(
             hairConcernAr = hairConcerns.joinToString(" · ") { it.nameAr.orEmpty() },
             hairConcernEn = hairConcerns.joinToString(" · ") { it.nameEn.orEmpty() },
             imageUrl = image.orEmpty(),
-            descriptionAr = descriptionAr.stripHtml(),
-            descriptionEn = descriptionEn.stripHtml(),
+            descriptionAr = descriptionAr.orEmpty(),
+            descriptionEn = descriptionEn.orEmpty(),
             ingredients = activeIngredients.mapNotNull { it.nameEn ?: it.nameAr },
             brandId = brandId ?: brand?.id,
             categoryIds = categories.map { it.id },
@@ -156,21 +156,4 @@ data class NamedRefDto(
     val nameEn: String? = null
 ) {
     fun toFilterOption(): FilterOption = FilterOption(id, nameAr.orEmpty(), nameEn.orEmpty())
-}
-
-/** Strips HTML tags / common entities from rich-text descriptions for plain display. */
-private val HTML_TAG = Regex("<[^>]*>")
-private val WHITESPACE = Regex("\\s+")
-
-internal fun String?.stripHtml(): String {
-    if (this.isNullOrBlank()) return ""
-    // Regexes are compiled once: this runs for every product in every page.
-    return this
-        .replace(HTML_TAG, " ")
-        .replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace(WHITESPACE, " ")
-        .trim()
 }

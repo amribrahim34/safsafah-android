@@ -46,7 +46,7 @@ class ProductRepositoryImpl(
             inStock = if (query.inStock) 1 else null
         )
         ProductPage(
-            // Mapping strips HTML from every description: keep it off the main thread.
+            // Mapping a page of products is work: keep it off the main thread.
             products = withContext(Dispatchers.Default) { response.data.map { it.toDomain() } },
             currentPage = response.meta?.currentPage ?: query.page,
             hasNextPage = response.meta?.hasNextPage ?: false,
@@ -66,7 +66,7 @@ class ProductRepositoryImpl(
 
     override suspend fun getHomeSections(): Result<List<HomeSection>> = runCatching {
         val dtos = productApi.getHomeSections().data
-        // Mapping strips HTML from every description: keep it off the main thread.
+        // Mapping a page of products is work: keep it off the main thread.
         withContext(Dispatchers.Default) { dtos.map { it.toDomain() } }
     }.onFailure { Telemetry.captureError(it, "api_getHomeSections") }
 

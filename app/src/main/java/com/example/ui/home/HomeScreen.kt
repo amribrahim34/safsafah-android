@@ -27,8 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.R
 import com.example.core.AppLanguage
 import com.example.feature.product.domain.model.Brand
@@ -59,20 +59,28 @@ private sealed interface Block {
     object Categories : Block
     object Brands : Block
     object BestSellers : Block
+    /** A banner that breaks up the rows and opens its own page. */
+    data class Banner(val kind: BannerKind) : Block
 }
+
+private enum class BannerKind { Gift, Quiz, Concerns, Routines }
 
 private val Layout: List<Block> = listOf(
     Block.Categories,
     Block.Section("winterMoisturizers"),
     Block.NewArrivals,
+    Block.Banner(BannerKind.Gift),
     Block.Section("sunscreen"),
+    Block.Banner(BannerKind.Quiz),
     Block.Section("anua"),
+    Block.Banner(BannerKind.Concerns),
     Block.Section("facialCleansers"),
     Block.Section("toners"),
     Block.Section("serumsAmpoules"),
     Block.Brands,
     Block.Section("hairTreatments"),
     Block.Section("advancedClinicals"),
+    Block.Banner(BannerKind.Routines),
     Block.Section("eyeCare"),
     Block.Section("acneCare"),
     Block.Section("skincareSets"),
@@ -168,14 +176,14 @@ fun HomeScreen(
         tag = "home_concern_banner",
         onClick = onChooseConcern
     )
-    val promos = buildList {
-        // While an order can still make Christmas, gifts lead.
-        if (hasGifts && christmas) add(giftPromo)
-        add(heroPromo)
-        add(routinePromo)
-        if (hasGifts && !christmas) add(giftPromo)
-        add(quizPromo)
-        add(concernsPromo)
+    // While an order can still make Christmas, gifts take the top and the main banner takes their place.
+    val giftsFirst = hasGifts && christmas
+    val topPromo = if (giftsFirst) giftPromo else heroPromo
+    fun bannerFor(kind: BannerKind): Promo? = when (kind) {
+        BannerKind.Gift -> if (giftsFirst) heroPromo else giftPromo.takeIf { hasGifts }
+        BannerKind.Quiz -> quizPromo
+        BannerKind.Concerns -> concernsPromo
+        BannerKind.Routines -> routinePromo
     }
 
     PullToRefreshBox(
@@ -202,7 +210,7 @@ fun HomeScreen(
                 }
             }
 
-            item("promos", contentType = "promos") { PromoCarousel(promos) }
+            item("top_banner", contentType = "banner") { PromoCard(topPromo) }
             item("shortcuts", contentType = "shortcuts") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
                     if (hasGifts) {
@@ -233,6 +241,9 @@ fun HomeScreen(
 
             Layout.forEach { block ->
                 when (block) {
+                    is Block.Banner -> bannerFor(block.kind)?.let { promo ->
+                        item("banner_${block.kind}", contentType = "banner") { PromoCard(promo) }
+                    }
                     is Block.Section -> section(block.key)
                     Block.NewArrivals -> productRow(
                         "new", AppLanguage.text("وصل حديثًا", "New arrivals"), uiState.newArrivals, CatalogFilters()
@@ -385,17 +396,13 @@ private fun CategoryCarousel(categories: List<Category>, onSelect: (Category) ->
                     Modifier.size(76.dp).clip(CircleShape).background(SectionBg).border(1.dp, Divider, CircleShape)
                 ) {
                     if (category.imageUrl.isNotBlank()) {
-                        // The art has an English caption baked in; zooming in pushes most of it out of the circle.
+                        val context = LocalContext.current
                         AsyncImage(
-                            category.imageUrl,
-                            null,
-                            Modifier.fillMaxSize().graphicsLayer {
-                                // Zoom around the icon, which sits above the middle, so the caption below leaves the circle.
-                                transformOrigin = TransformOrigin(0.5f, 0.42f)
-                                scaleX = 1.65f
-                                scaleY = 1.65f
+                            remember(category.imageUrl) {
+                                ImageRequest.Builder(context).data(category.imageUrl).size(600).transformations(CenterIcon).build()
                             },
-                            contentScale = ContentScale.Crop
+                            null,
+                            Modifier.fillMaxSize()
                         )
                     }
                 }

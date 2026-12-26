@@ -6,7 +6,7 @@ The Android app for **Safsafah** (صفصافة), a skincare, haircare and beauty
 
 ## Features
 
-- **Home** — offer carousel, shortcuts, shop by skin type or concern, then the website's sections as swipeable rows.
+- **Home** — a main banner, shortcuts, shop by skin type or concern, then the website's sections as swipeable rows with banners between them.
 - **Catalog** — search, one-tap filter chips and full filters (skin and hair types and concerns listed separately), in stock only, recommended highlight.
 - **Product page** — image and video gallery, share, similar products.
 - **Notify me when available** — on a sold-out product; one tap when signed in, email for guests.

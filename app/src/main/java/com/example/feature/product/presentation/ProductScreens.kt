@@ -43,6 +43,7 @@ import com.example.ui.theme.HeartColor
 import com.example.ui.theme.Primary
 import com.example.ui.theme.PrimaryLight
 import com.example.ui.theme.StarColor
+import com.example.ui.theme.Terracotta
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.Ink
 import com.example.core.formatPrice
@@ -63,6 +64,7 @@ fun ProductDetailsScreen(
     onToggleFavorite: () -> Unit,
     onAddToCart: () -> Unit,
     modifier: Modifier = Modifier,
+    onOrderNow: () -> Unit = {},
     cartQty: Int = 0,
     isAddingToCart: Boolean = false,
     onChangeQty: (Int) -> Unit = {},
@@ -295,12 +297,7 @@ fun ProductDetailsScreen(
                         color = Primary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = product.description(isArabic),
-                        style = MaterialTheme.typography.bodyMedium,
-                        lineHeight = 22.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
-                    )
+                    ProductDescription(product.description(isArabic))
 
                     if (product.ingredients.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(20.dp))
@@ -336,11 +333,20 @@ fun ProductDetailsScreen(
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+                if (product.inStock) {
+                    Button(
+                        onClick = onOrderNow,
+                        modifier = Modifier.fillMaxWidth().height(50.dp).testTag("details_order_now"),
+                        colors = ButtonDefaults.buttonColors(containerColor = Terracotta),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(if (isArabic) "اطلبي الآن" else "Order now", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -418,6 +424,7 @@ fun ProductDetailsScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }

@@ -441,6 +441,11 @@ fun MainScreen(
                                 onBack = { activeProductId = null },
                                 onToggleFavorite = { productViewModel.toggleFavorite(product) },
                                 onAddToCart = { addToCart(product) },
+                                onOrderNow = {
+                                    // Already in the cart: go to checkout without adding a second one.
+                                    if (cartSnapshot.qty(product.id) == 0 && !cartSnapshot.isAdding(product.id)) addToCart(product)
+                                    startCheckout()
+                                },
                                 cartQty = cartSnapshot.qty(product.id),
                                 isAddingToCart = cartSnapshot.isAdding(product.id),
                                 onChangeQty = { qty -> onChangeQty(product, qty) },
