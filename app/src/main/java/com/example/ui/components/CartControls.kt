@@ -7,9 +7,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -36,6 +38,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.AppLanguage
+import com.example.ui.theme.DiscountRed
+import com.example.ui.theme.Divider
+import com.example.ui.theme.Ink
 
 /**
  * What the product UI needs to know about the cart: each product's quantity and which products
@@ -68,6 +73,8 @@ fun CartStepperControl(
     color: Color = Color(0xFF1A8077),
     height: Dp = 32.dp,
     testTag: String = "cart_control",
+    /** Stretch across the space given, with the buttons at the two ends and the number between them. */
+    fillWidth: Boolean = false,
     addContent: @Composable () -> Unit
 ) {
     val state = when {
@@ -90,7 +97,7 @@ fun CartStepperControl(
             CartControlState.Adding -> Box(
                 modifier = Modifier
                     .height(height)
-                    .widthIn(min = height)
+                    .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.widthIn(min = height))
                     .clip(RoundedCornerShape(8.dp))
                     .background(color)
                     .testTag("${testTag}_loading"),
@@ -101,8 +108,10 @@ fun CartStepperControl(
             CartControlState.InCart -> Row(
                 modifier = Modifier
                     .height(height)
+                    .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(color)
+                    .background(Color.White)
+                    .border(1.dp, Divider, RoundedCornerShape(8.dp))
                     .testTag("${testTag}_stepper"),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -110,20 +119,22 @@ fun CartStepperControl(
                     icon = if (qty <= 1) Icons.Default.Delete else MinusIcon,
                     description = AppLanguage.text("إنقاص", "Decrease"),
                     size = height,
+                    color = DiscountRed,
                     onClick = { onChangeQty(qty - 1) }
                 )
                 Text(
                     text = qty.toString(),
-                    color = Color.White,
+                    color = Ink,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (height >= 44.dp) 16.sp else 13.sp,
-                    modifier = Modifier.widthIn(min = 18.dp),
+                    fontSize = if (height >= 44.dp) 18.sp else 16.sp,
+                    modifier = if (fillWidth) Modifier.weight(1f) else Modifier.widthIn(min = 36.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
                 StepperButton(
                     icon = Icons.Default.Add,
                     description = AppLanguage.text("زيادة", "Increase"),
                     size = height,
+                    color = color,
                     onClick = { onChangeQty(qty + 1) }
                 )
             }
@@ -158,10 +169,11 @@ fun AddToCartIconButton(
 }
 
 @Composable
-private fun StepperButton(icon: ImageVector, description: String, size: Dp, onClick: () -> Unit) {
+private fun StepperButton(icon: ImageVector, description: String, size: Dp, color: Color, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(size)
+            .background(color)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

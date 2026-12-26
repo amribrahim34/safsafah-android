@@ -1,18 +1,19 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.core.AppLanguage
 import com.example.ui.theme.*
@@ -46,52 +47,43 @@ private fun trustItems() = listOf(
     )
 )
 
-/** The home page's 2x2 reassurance cards. */
+/** Four reassurances, two by two, each a large icon over its promise. [compact] leaves out the small print. */
 @Composable
-fun TrustStrip(modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        trustItems().chunked(2).forEachIndexed { row, pair ->
+fun TrustStrip(modifier: Modifier = Modifier, compact: Boolean = false) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        trustItems().chunked(2).forEach { pair ->
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEachIndexed { column, item ->
-                    val first = row == 0 && column == 0
-                    Surface(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (first) PrimaryLight else Color.White,
-                        border = BorderStroke(1.dp, if (first) Primary.copy(alpha = 0.25f) else Divider),
-                        shadowElevation = 1.dp
+                pair.forEach { item ->
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(PrimaryLight)
+                            .padding(horizontal = 10.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Column(Modifier.padding(12.dp)) {
-                            Icon(painterResource(item.icon), null, tint = Primary, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.height(6.dp))
-                            Text(item.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(item.icon), null, tint = Primary, modifier = Modifier.size(30.dp))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            item.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Ink,
+                            textAlign = TextAlign.Center
+                        )
+                        if (!compact) {
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 item.description,
-                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 17.sp),
-                                color = TextSecondary
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-/** The compact list shown on the product page. */
-@Composable
-fun TrustList(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Divider)
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            trustItems().take(3).forEach { item ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Default.CheckCircle, null, tint = Primary, modifier = Modifier.size(18.dp))
-                    Text(item.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

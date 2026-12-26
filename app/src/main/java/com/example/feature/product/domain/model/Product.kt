@@ -4,6 +4,9 @@ import com.example.core.AnalyticsTracker
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class Faq(val question: String, val answer: String)
+
+@Serializable
 data class Product(
     val id: String,
     val nameAr: String,
@@ -42,7 +45,10 @@ data class Product(
     /** The website's address for the product page, per language; empty on older API responses. */
     val slugAr: String = "",
     val slugEn: String = "",
-    val sku: String = ""
+    val sku: String = "",
+    /** Questions shoppers ask about this product; only the product page's response carries them. */
+    val faqsAr: List<Faq> = emptyList(),
+    val faqsEn: List<Faq> = emptyList()
 ) {
     /** The gallery to show: [media], or the main image when the API sent none. */
     fun gallery(): List<ProductMedia> =
@@ -59,6 +65,8 @@ data class Product(
     fun slug(isArabic: Boolean): String =
         (if (isArabic) slugAr.ifBlank { slugEn } else slugEn.ifBlank { slugAr }).ifBlank { id }
     fun description(isArabic: Boolean): String = if (isArabic) descriptionAr else descriptionEn
+
+    fun faqs(isArabic: Boolean): List<Faq> = if (isArabic) faqsAr else faqsEn
 
     /** True when the effective price is below the original (a discount is active). */
     val hasDiscount: Boolean get() = originalPrice > price

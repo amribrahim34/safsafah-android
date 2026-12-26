@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,11 +42,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -53,6 +56,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +79,7 @@ import com.example.core.AppLanguage
 import com.example.feature.product.domain.model.ProductMedia
 import com.example.ui.theme.Primary
 import com.example.ui.theme.PrimaryLight
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 /**
@@ -228,16 +233,33 @@ fun FullScreenMediaViewer(
         onDismissRequest = { onDismiss(pagerState.currentPage) },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black).testTag("media_viewer")) {
+        // How far the picture has been pulled up or down; far enough and letting go closes the viewer.
+        var pulled by remember { mutableFloatStateOf(0f) }
+        val closeDistance = with(LocalDensity.current) { 120.dp.toPx() }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 1f - (abs(pulled) / (closeDistance * 4)).coerceAtMost(0.6f)))
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = { if (abs(pulled) > closeDistance) onDismiss(pagerState.currentPage) else pulled = 0f },
+                        onDragCancel = { pulled = 0f }
+                    ) { change, amount ->
+                        change.consume()
+                        pulled += amount
+                    }
+                }
+                .testTag("media_viewer")
+        ) {
             HorizontalPager(
                 state = pagerState,
                 key = { index -> media[index].url + index },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().graphicsLayer { translationY = pulled }
             ) { page ->
                 val item = media[page]
                 val isCurrent = pagerState.settledPage == page
                 when {
-                    item.isImage -> ZoomableImage(item.url, contentDescription)
+                    item.isImage -> ZoomableImage(item.url, contentDescription) { onDismiss(pagerState.currentPage) }
                     // Only the settled page gets a player; the others show a poster.
                     item.isVideo && isCurrent -> VideoPlayer(url = item.url, active = true, modifier = Modifier.fillMaxSize())
                     else -> VideoPoster(item = item, modifier = Modifier.fillMaxSize(), onPlay = {})
@@ -279,7 +301,10 @@ fun FullScreenMediaViewer(
  * between items keeps working; once zoomed, drags pan the image instead.
  */
 @Composable
-private fun ZoomableImage(url: String, contentDescription: String) {
+private fun ZoomableImage(url: String, contentDescription: String, onTapOutside: () -> Unit) {
+    // The picture's own width and height, to tell it apart from the black around it.
+    var picture by remember { mutableStateOf(Size.Unspecified) }
+    val tapOutside by rememberUpdatedState(onTapOutside)
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -299,11 +324,14 @@ private fun ZoomableImage(url: String, contentDescription: String) {
         model = request,
         contentDescription = contentDescription,
         contentScale = ContentScale.Fit,
+        onSuccess = { picture = it.painter.intrinsicSize },
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { size = it }
             .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { tap ->
+                detectTapGestures(onTap = { tap ->
+                    if (scale == 1f && !isOnPicture(tap, size, picture)) tapOutside()
+                }, onDoubleTap = { tap ->
                     if (scale > 1f) {
                         scale = 1f
                         offset = Offset.Zero
@@ -336,6 +364,14 @@ private fun ZoomableImage(url: String, contentDescription: String) {
                 translationY = offset.y
             }
     )
+}
+
+/** Whether [tap] lands on a picture of this size fitted inside [box]; true until the size is known. */
+internal fun isOnPicture(tap: Offset, box: IntSize, picture: Size): Boolean {
+    if (picture == Size.Unspecified || picture.width <= 0f || picture.height <= 0f) return true
+    val scale = minOf(box.width / picture.width, box.height / picture.height)
+    return abs(tap.x - box.width / 2f) <= picture.width * scale / 2f &&
+        abs(tap.y - box.height / 2f) <= picture.height * scale / 2f
 }
 
 @Composable

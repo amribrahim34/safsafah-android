@@ -165,7 +165,9 @@ private fun CardButtons(product: Product, actions: CardActions) {
             isAdding = actions.cart.isAdding(product.id),
             onChangeQty = { actions.onChangeQty(product, it) },
             height = 40.dp,
-            testTag = "card_cart_${product.id}"
+            testTag = "card_cart_${product.id}",
+            modifier = Modifier.fillMaxWidth(),
+            fillWidth = true
         ) { AddButtons(product, actions, shape, addTag) }
     }
 }

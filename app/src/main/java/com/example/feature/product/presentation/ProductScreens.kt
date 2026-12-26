@@ -51,7 +51,7 @@ import com.example.ui.components.CardActions
 import com.example.ui.components.CartStepperControl
 import com.example.ui.components.ProductBadge
 import com.example.ui.components.ProductCard
-import com.example.ui.components.TrustList
+import com.example.ui.components.TrustStrip
 import androidx.compose.ui.text.style.TextDecoration
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -283,7 +283,7 @@ fun ProductDetailsScreen(
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
-                    TrustList()
+                    TrustStrip(compact = true)
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Divider(color = MaterialTheme.colorScheme.surfaceVariant)
@@ -322,6 +322,8 @@ fun ProductDetailsScreen(
                             }
                         }
                     }
+
+                    ProductFaqs(product.faqs(isArabic), isArabic)
 
                     footer()
                 }

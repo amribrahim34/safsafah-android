@@ -2,6 +2,7 @@ package com.example.feature.product.data.remote
 
 import com.example.feature.product.domain.model.Brand
 import com.example.feature.product.domain.model.Category
+import com.example.feature.product.domain.model.Faq
 import com.example.feature.product.domain.model.FilterOption
 import com.example.feature.product.domain.model.Product
 import com.example.feature.product.domain.model.ProductMedia
@@ -43,7 +44,9 @@ data class ProductDto(
     // Gallery: ordered media (details only), plain image list (lists + details) and an optional video.
     val images: List<String?> = emptyList(),
     val media: List<ProductMediaDto> = emptyList(),
-    @Json(name = "video_url") val videoUrl: String? = null
+    @Json(name = "video_url") val videoUrl: String? = null,
+    val faqsAr: List<FaqDto>? = null,
+    val faqsEn: List<FaqDto>? = null
 ) {
     /** Same order of preference as the website's getProductMedia: media, then images, then image. */
     private fun toMedia(): List<ProductMedia> {
@@ -93,6 +96,8 @@ data class ProductDto(
             imageUrl = image.orEmpty(),
             descriptionAr = descriptionAr.orEmpty(),
             descriptionEn = descriptionEn.orEmpty(),
+            faqsAr = faqsAr.orEmpty().mapNotNull { it.toDomain() },
+            faqsEn = faqsEn.orEmpty().mapNotNull { it.toDomain() },
             ingredients = activeIngredients.mapNotNull { it.nameEn ?: it.nameAr },
             brandId = brandId ?: brand?.id,
             categoryIds = categories.map { it.id },
@@ -156,4 +161,11 @@ data class NamedRefDto(
     val nameEn: String? = null
 ) {
     fun toFilterOption(): FilterOption = FilterOption(id, nameAr.orEmpty(), nameEn.orEmpty())
+}
+
+@JsonClass(generateAdapter = true)
+data class FaqDto(val question: String? = null, val answer: String? = null) {
+    /** Null unless both halves were filled in. */
+    fun toDomain(): Faq? =
+        if (question.isNullOrBlank() || answer.isNullOrBlank()) null else Faq(question.trim(), answer.trim())
 }
