@@ -359,9 +359,8 @@ fun MainScreen(
                                 favoriteCount = favoriteIds.size,
                                 scrollBehavior = topBarScroll
                             )
-                            // The catalog has its own search header, and the cart its own title.
-                            Screen.Products, Screen.Cart, Screen.Checkout -> {}
-                            Screen.Routines -> SafsafahTitleBar(AppLanguage.text("الروتينات", "Routines"))
+                            // The catalog, routines and the cart head their own pages.
+                            Screen.Products, Screen.Routines, Screen.Cart, Screen.Checkout -> {}
                             Screen.Account -> SafsafahTitleBar(AppLanguage.text("حسابي", "Account"))
                             Screen.Favorites -> SafsafahTitleBar(AppLanguage.text("المفضلة", "Favorites"), home)
                             Screen.Quiz -> SafsafahTitleBar(AppLanguage.text("اختبار البشرة", "Skin quiz"), home)
