@@ -1,7 +1,6 @@
 package com.example.ui.home
 
 import com.example.ui.components.ProductListViewed
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,8 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -83,9 +80,6 @@ private val Layout: List<Block> = listOf(
     Block.BestSellers
 )
 
-/** One picture in the carousel at the top of the home page. */
-private class Promo(@DrawableRes val image: Int, val description: String, val tag: String, val onClick: () -> Unit)
-
 /** The home page: offers to swipe, shortcuts, then every product section as a row. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,32 +123,59 @@ fun HomeScreen(
     val hasGifts = gifts.boxes.isNotEmpty()
     val christmas = isChristmasSeason(gifts.meta.earliestDate)
     val giftPromo = Promo(
-        when {
-            christmas -> if (isArabic) R.drawable.promo_gift_christmas_ar else R.drawable.promo_gift_christmas_en
-            else -> if (isArabic) R.drawable.promo_gift_ar else R.drawable.promo_gift_en
-        },
-        AppLanguage.text("بوكسات الهدايا", "Gift boxes"), "home_gift_banner", onOpenGifts
+        title = if (christmas) AppLanguage.text("هدايا الكريسماس برسالة منك", "Christmas gifts, in your words")
+        else AppLanguage.text("محتارة تهاديها بإيه؟", "Stuck for a gift?"),
+        subtitle = AppLanguage.text("بوكس عناية بالبشرة متغلف، وعليه كارت بكلامك", "A wrapped skincare box with your message on a card"),
+        button = AppLanguage.text("شوفي البوكسات", "See the gift boxes"),
+        background = Color(0xFFF9F5EA),
+        art = PromoArt.Picture(if (christmas) R.drawable.banner_art_gift_christmas else R.drawable.banner_art_gift),
+        tag = "home_gift_banner",
+        onClick = onOpenGifts
+    )
+    val heroPromo = Promo(
+        title = AppLanguage.text("بشرتك تستاهل الأفضل", "Your skin deserves the best"),
+        subtitle = AppLanguage.text("منتجات كورية وعالمية، توصيل لحد بابك", "Korean and global brands, delivered to your door"),
+        button = AppLanguage.text("تسوقي الآن", "Shop now"),
+        background = Color(0xFFF8F2E8),
+        art = PromoArt.Picture(R.drawable.banner_art_hero),
+        tag = "home_hero_banner",
+        onClick = { onShowCatalog(CatalogFilters()) }
     )
     val routinePromo = Promo(
-        R.drawable.promo_routine,
-        AppLanguage.text("روتينك الكامل في 3 خطوات، شوفي الروتينات", "Your complete routine in 3 steps"),
-        "home_routine_banner", onOpenRoutines
+        title = AppLanguage.text("روتينك الكامل\nفي ٣ خطوات", "Your complete routine\nin 3 steps"),
+        subtitle = AppLanguage.text("غسول، سيروم، واقي شمس مختارين بعناية", "A cleanser, serum and sunscreen, carefully chosen"),
+        button = AppLanguage.text("شوفي الروتينات", "See the routines"),
+        background = Color(0xFFFBF5EB),
+        art = PromoArt.Picture(R.drawable.banner_art_routine),
+        tag = "home_routine_banner",
+        onClick = onOpenRoutines
+    )
+    val quizPromo = Promo(
+        title = AppLanguage.text("اعرفي المنتجات\nالمناسبة لبشرتك", "Find the right products\nfor your skin"),
+        subtitle = AppLanguage.text("جاوبي على كام سؤال وهنرشحلك روتين مناسب ليكي", "Answer a few questions and we'll suggest your routine"),
+        button = AppLanguage.text("ابدئي الاختبار", "Take the quiz"),
+        background = Color(0xFFF9F5EC),
+        art = PromoArt.SkinTypes,
+        tag = "home_quiz_banner",
+        onClick = onOpenQuiz
+    )
+    val concernsPromo = Promo(
+        title = AppLanguage.text("بشرتكِ فيها مشكلة؟", "Have a skin concern?"),
+        subtitle = AppLanguage.text("عندنا الحل، اختاري اللي يناسبك", "We have the answer. Pick yours"),
+        button = AppLanguage.text("اكتشفي حل مشكلتكِ", "Find your solution"),
+        background = Color(0xFFF9F5EB),
+        art = PromoArt.Concerns,
+        tag = "home_concern_banner",
+        onClick = onChooseConcern
     )
     val promos = buildList {
         // While an order can still make Christmas, gifts lead.
         if (hasGifts && christmas) add(giftPromo)
+        add(heroPromo)
         add(routinePromo)
         if (hasGifts && !christmas) add(giftPromo)
-        add(Promo(
-            R.drawable.promo_quiz,
-            AppLanguage.text("اعرفي المنتجات المناسبة لبشرتك، ابدئي الاختبار", "Find the right products for your skin, take the quiz"),
-            "home_quiz_banner", onOpenQuiz
-        ))
-        add(Promo(
-            R.drawable.promo_concerns,
-            AppLanguage.text("بشرتكِ فيها مشكلة؟ اكتشفي حل مشكلتكِ", "Have a skin concern? Find your solution"),
-            "home_concern_banner", onChooseConcern
-        ))
+        add(quizPromo)
+        add(concernsPromo)
     }
 
     PullToRefreshBox(
@@ -246,45 +267,6 @@ fun HomeScreen(
             }
             // Room for the bottom bar and the gift button.
             item("end") { Spacer(Modifier.height(24.dp)) }
-        }
-    }
-}
-
-/** Offers side by side, the next one peeking in, with a dot for each. */
-@Composable
-private fun PromoCarousel(promos: List<Promo>) {
-    val pager = rememberPagerState(pageCount = { promos.size })
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        HorizontalPager(
-            state = pager,
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            pageSpacing = 10.dp,
-            modifier = Modifier.padding(top = 8.dp)
-        ) { page ->
-            val promo = promos.getOrNull(page) ?: return@HorizontalPager
-            // Coil decodes off the main thread; the art is 1376x768, so the ratio is fixed up front.
-            AsyncImage(
-                model = promo.image,
-                contentDescription = promo.description,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1376f / 768f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable(onClick = promo.onClick)
-                    .testTag(promo.tag)
-            )
-        }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(promos.size) { index ->
-                Box(
-                    Modifier
-                        .height(6.dp)
-                        .width(if (index == pager.currentPage) 18.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(if (index == pager.currentPage) Primary else Divider)
-                )
-            }
         }
     }
 }
