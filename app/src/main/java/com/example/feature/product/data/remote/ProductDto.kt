@@ -99,6 +99,7 @@ data class ProductDto(
             faqsAr = faqsAr.orEmpty().mapNotNull { it.toDomain() },
             faqsEn = faqsEn.orEmpty().mapNotNull { it.toDomain() },
             ingredients = activeIngredients.mapNotNull { it.nameEn ?: it.nameAr },
+            ingredientsAr = activeIngredients.mapNotNull { it.nameAr ?: it.nameEn },
             brandId = brandId ?: brand?.id,
             categoryIds = categories.map { it.id },
             originalPrice = originalPrice ?: effectivePrice,

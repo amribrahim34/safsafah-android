@@ -26,6 +26,7 @@ data class Product(
     val descriptionAr: String,
     val descriptionEn: String,
     val ingredients: List<String> = emptyList(),
+    val ingredientsAr: List<String> = emptyList(),
     // --- Backend-backed catalog fields ---
     val brandId: Int? = null,
     val categoryIds: List<Int> = emptyList(),
@@ -66,6 +67,7 @@ data class Product(
         (if (isArabic) slugAr.ifBlank { slugEn } else slugEn.ifBlank { slugAr }).ifBlank { id }
     fun description(isArabic: Boolean): String = if (isArabic) descriptionAr else descriptionEn
 
+    fun ingredients(isArabic: Boolean): List<String> = if (isArabic) ingredientsAr.ifEmpty { ingredients } else ingredients
     fun faqs(isArabic: Boolean): List<Faq> = if (isArabic) faqsAr else faqsEn
 
     /** True when the effective price is below the original (a discount is active). */

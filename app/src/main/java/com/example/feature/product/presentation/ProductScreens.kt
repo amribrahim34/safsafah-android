@@ -38,7 +38,6 @@ import com.example.R
 import com.example.feature.product.domain.model.Brand
 import com.example.feature.product.domain.model.Category
 import com.example.feature.product.domain.model.Product
-import com.example.ui.theme.Accent
 import com.example.ui.theme.HeartColor
 import com.example.ui.theme.Primary
 import com.example.ui.theme.PrimaryLight
@@ -206,81 +205,7 @@ fun ProductDetailsScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Skin Suitability Badges
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (product.skinType(isArabic).isNotEmpty()) {
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(product.skinType(isArabic)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Face,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                colors = AssistChipDefaults.assistChipColors(
-                                    labelColor = Primary,
-                                    leadingIconContentColor = Primary
-                                )
-                            )
-                        }
-                        if (product.skinConcern(isArabic).isNotEmpty()) {
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(product.skinConcern(isArabic)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Info,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                colors = AssistChipDefaults.assistChipColors(
-                                    labelColor = Primary,
-                                    leadingIconContentColor = Primary
-                                )
-                            )
-                        }
-                        // Hair products: their types/concerns come in hairTypes/hairConcerns.
-                        if (product.hairType(isArabic).isNotEmpty()) {
-                            AssistChip(
-                                onClick = {},
-                                label = { Text("${stringResource(R.string.hair_type)}: ${product.hairType(isArabic)}") },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Face,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                colors = AssistChipDefaults.assistChipColors(
-                                    labelColor = Primary,
-                                    leadingIconContentColor = Primary
-                                )
-                            )
-                        }
-                        if (product.hairConcern(isArabic).isNotEmpty()) {
-                            AssistChip(
-                                onClick = {},
-                                label = { Text("${stringResource(R.string.hair_concern)}: ${product.hairConcern(isArabic)}") },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Info,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                colors = AssistChipDefaults.assistChipColors(
-                                    labelColor = Accent,
-                                    leadingIconContentColor = Accent
-                                )
-                            )
-                        }
-                    }
+                    ProductTraits(product, isArabic)
 
                     Spacer(modifier = Modifier.height(12.dp))
                     TrustStrip(compact = true)
@@ -298,30 +223,6 @@ fun ProductDetailsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     ProductDescription(product.description(isArabic))
-
-                    if (product.ingredients.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(20.dp))
-                        // Key Ingredients
-                        Text(
-                            text = if (isArabic) "المكونات الأساسية" else "Key Ingredients",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Primary
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            product.ingredients.forEach { ingredient ->
-                                SuggestionChip(
-                                    onClick = {},
-                                    label = { Text(ingredient) }
-                                )
-                            }
-                        }
-                    }
 
                     ProductFaqs(product.faqs(isArabic), isArabic)
 
@@ -483,22 +384,5 @@ fun FavoritesScreen(
                 }
             }
         }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FlowRow(
-    modifier: Modifier = Modifier,
-    horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
-    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
-    content: @Composable () -> Unit
-) {
-    androidx.compose.foundation.layout.FlowRow(
-        modifier = modifier,
-        horizontalArrangement = horizontalArrangement,
-        verticalArrangement = verticalArrangement
-    ) {
-        content()
     }
 }

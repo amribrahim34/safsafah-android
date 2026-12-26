@@ -2,17 +2,14 @@ package com.example.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.AppLanguage
@@ -47,41 +44,29 @@ private fun trustItems() = listOf(
     )
 )
 
-/** Four reassurances, two by two, each a large icon over its promise. [compact] leaves out the small print. */
+/** Four reassurances, two by two, small: an icon beside its promise. [compact] leaves out the small print. */
 @Composable
 fun TrustStrip(modifier: Modifier = Modifier, compact: Boolean = false) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         trustItems().chunked(2).forEach { pair ->
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { item ->
-                    Column(
+                    Row(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(PrimaryLight)
-                            .padding(horizontal = 10.dp, vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(item.icon), null, tint = Primary, modifier = Modifier.size(30.dp))
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            item.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Ink,
-                            textAlign = TextAlign.Center
-                        )
-                        if (!compact) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                item.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary,
-                                textAlign = TextAlign.Center
-                            )
+                        Icon(painterResource(item.icon), null, tint = Primary, modifier = Modifier.size(22.dp))
+                        Column {
+                            Text(item.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Ink)
+                            if (!compact) {
+                                Text(item.description, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            }
                         }
                     }
                 }
